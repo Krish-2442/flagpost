@@ -1,0 +1,9 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noEmit": false,
+        "sourceMap": true
+    },
+    "include": ["src", "shared"],
+    "exclude": ["node_modules", "dist", "web", "tests"]
+}

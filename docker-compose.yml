@@ -1,0 +1,22 @@
+services:
+    postgres:
+        image: postgres:17
+        container_name: flagpost-postgres
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: flagpost
+            POSTGRES_PASSWORD: flagpost
+            POSTGRES_DB: flagpost
+        ports:
+            - '5433:5432'
+        volumes:
+            - flagpost-pgdata:/var/lib/postgresql/data
+            - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U flagpost -d flagpost']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    flagpost-pgdata:
