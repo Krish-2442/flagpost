@@ -24,9 +24,9 @@
     --danger: #c23a2f;
     --danger-text: #c23a2f;
     --on-danger: #ffffff;
-    --warn: #b06700;
+    --warn: #945500;
     --on: #3360d6;
-    --rule: #2b8a43;
+    --rule: #207336;
     --off: #c3c8d0;
     --accent-soft: #e9eefb;
     --rule-soft: #e6f4ea;
@@ -65,6 +65,7 @@
 @theme inline {
     --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --color-*: initial;
     --color-bg: var(--bg);
     --color-surface: var(--surface);
     --color-surface-raised: var(--surface-raised);
@@ -124,7 +125,10 @@
     :where(input, textarea, select)[aria-invalid='true']:focus-visible {
         box-shadow: 0 0 0 2px color-mix(in oklab, var(--danger-text) 22%, transparent);
     }
-    .theme-switching * {
+    .theme-switching,
+    .theme-switching *,
+    .theme-switching *::before,
+    .theme-switching *::after {
         transition: none !important;
     }
 }
