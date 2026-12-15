@@ -16,12 +16,18 @@
         "format": "prettier --write --no-error-on-unmatched-pattern \"{src,shared,sdk,tests,prisma}/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" \"*.{ts,mjs}\" \"web/*.{ts,mjs,html}\" package.json tsconfig*.json web/package.json web/tsconfig.json docker-compose.yml",
         "format:check": "prettier --check --no-error-on-unmatched-pattern \"{src,shared,sdk,tests,prisma}/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" \"*.{ts,mjs}\" \"web/*.{ts,mjs,html}\" package.json tsconfig*.json web/package.json web/tsconfig.json docker-compose.yml",
         "test": "vitest run",
-        "db:up": "docker compose up -d"
+        "db:up": "docker compose up -d",
+        "db:generate": "prisma generate",
+        "db:migrate": "prisma migrate dev",
+        "db:deploy": "prisma migrate deploy"
     },
     "dependencies": {
+        "@prisma/adapter-pg": "7.10.1",
+        "@prisma/client": "7.10.1",
         "cors": "2.8.6",
         "express": "5.3.0",
         "helmet": "9.0.0",
+        "pg": "8.23.1",
         "pino": "10.4.0",
         "pino-http": "11.0.0",
         "zod": "4.6.7"
@@ -31,10 +37,12 @@
         "@types/cors": "2.8.19",
         "@types/express": "5.0.6",
         "@types/node": "24.19.5",
+        "@types/pg": "8.23.1",
         "@types/supertest": "7.2.1",
         "eslint": "10.17.0",
         "globals": "17.15.0",
         "prettier": "3.10.3",
+        "prisma": "7.10.1",
         "supertest": "7.3.2",
         "tsx": "4.23.16",
         "typescript": "6.0.3",

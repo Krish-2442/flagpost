@@ -5,7 +5,9 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 
 import { env } from './config/env.js';
+import { AppError } from './lib/app-error.js';
 import { logger } from './lib/logger.js';
+import { prisma } from './lib/prisma-client.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 
 export function createApp(): Express {
@@ -28,7 +30,14 @@ export function createApp(): Express {
     app.use(express.json({ limit: '100kb' }));
     app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/health' } }));
 
-    app.get('/health', (_req, res) => {
+    // Hitting the database here also wakes a suspended Neon compute before real traffic arrives.
+    app.get('/health', async (_req, res) => {
+        try {
+            await prisma.$queryRaw`SELECT 1`;
+        } catch (err) {
+            logger.warn({ err }, 'Health check database query failed');
+            throw new AppError(503, 'DATABASE_UNAVAILABLE', 'Database is not reachable yet');
+        }
         res.json({ status: 'ok' });
     });
 

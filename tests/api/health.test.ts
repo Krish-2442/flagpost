@@ -1,9 +1,14 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app.js';
+import { prisma } from '../../src/lib/prisma-client.js';
 
 const app = createApp();
+
+afterAll(async () => {
+    await prisma.$disconnect();
+});
 
 describe('GET /health', () => {
     it('returns ok without hashing an automatic ETag', async () => {
@@ -38,6 +43,19 @@ describe('GET /health', () => {
 
         expect(res.status).toBe(204);
         expect(res.headers['access-control-allow-headers']).toContain('If-Match');
+    });
+});
+
+describe('GET /health database probe', () => {
+    it('returns 503 when the database query fails', async () => {
+        const spy = vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('ECONNREFUSED'));
+
+        const res = await request(app).get('/health');
+
+        expect(spy).toHaveBeenCalledOnce();
+        expect(res.status).toBe(503);
+        expect(res.body.error.code).toBe('DATABASE_UNAVAILABLE');
+        spy.mockRestore();
     });
 });
 

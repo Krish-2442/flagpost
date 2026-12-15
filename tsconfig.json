@@ -18,6 +18,6 @@
         "rootDir": ".",
         "outDir": "dist"
     },
-    "include": ["src", "shared", "sdk", "tests", "vitest.config.ts"],
+    "include": ["src", "shared", "sdk", "tests", "vitest.config.ts", "prisma.config.ts"],
     "exclude": ["node_modules", "dist", "web"]
 }
