@@ -1,1 +1,165 @@
 @import 'tailwindcss';
+
+/* Flagpost theme — Cobalt Instrument. Semantic tokens only; components never use dark: classes.
+   Contrast (WCAG 2): dark buttons #f4f6fa on accent #305cd4 = 5.4:1, on danger #b53830 = 5.4:1.
+   Input borders rest at ~1.6:1 (calm) and step to >= 3.0:1 on hover; focus ring color is 5.7:1. */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+    color-scheme: light;
+    --bg: #f2f3f5;
+    --surface: #f8f9fa;
+    --surface-raised: #fcfcfd;
+    --text: #1a1d24;
+    --text-secondary: #3b414d;
+    --muted: #5e6573;
+    --border: #dde0e5;
+    --border-input: #c4c9d2;
+    --border-input-hover: #8b919c;
+    --focus: #2d58cf;
+    --accent: #2d58cf;
+    --accent-text: #2d58cf;
+    --on-accent: #ffffff;
+    --danger: #c23a2f;
+    --danger-text: #c23a2f;
+    --on-danger: #ffffff;
+    --warn: #b06700;
+    --on: #3360d6;
+    --rule: #2b8a43;
+    --off: #c3c8d0;
+    --accent-soft: #e9eefb;
+    --rule-soft: #e6f4ea;
+    --warn-soft: #fbf1e3;
+    --danger-soft: #fbeceb;
+}
+
+.dark {
+    color-scheme: dark;
+    --bg: #16181d;
+    --surface: #1b1e24;
+    --surface-raised: #22262d;
+    --text: #dde1e8;
+    --text-secondary: #b3b9c4;
+    --muted: #8f96a2;
+    --border: #2e333b;
+    --border-input: #3f4654;
+    --border-input-hover: #6a7383;
+    --focus: #7d9cf2;
+    --accent: #305cd4;
+    --accent-text: #7d9cf2;
+    --on-accent: #f4f6fa;
+    --danger: #b53830;
+    --danger-text: #e8766b;
+    --on-danger: #f4f6fa;
+    --warn: #d9a443;
+    --on: #7396f0;
+    --rule: #5cb46e;
+    --off: #464b55;
+    --accent-soft: #212c45;
+    --rule-soft: #1b2e21;
+    --warn-soft: #2f2a1f;
+    --danger-soft: #36211f;
+}
+
+@theme inline {
+    --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-raised: var(--surface-raised);
+    --color-text: var(--text);
+    --color-text-secondary: var(--text-secondary);
+    --color-muted: var(--muted);
+    --color-border: var(--border);
+    --color-border-input: var(--border-input);
+    --color-border-input-hover: var(--border-input-hover);
+    --color-focus: var(--focus);
+    --color-accent: var(--accent);
+    --color-accent-text: var(--accent-text);
+    --color-on-accent: var(--on-accent);
+    --color-danger: var(--danger);
+    --color-danger-text: var(--danger-text);
+    --color-on-danger: var(--on-danger);
+    --color-warn: var(--warn);
+    --color-on: var(--on);
+    --color-rule: var(--rule);
+    --color-off: var(--off);
+    --color-accent-soft: var(--accent-soft);
+    --color-rule-soft: var(--rule-soft);
+    --color-warn-soft: var(--warn-soft);
+    --color-danger-soft: var(--danger-soft);
+}
+
+@layer base {
+    html {
+        background: var(--bg);
+        color: var(--text);
+    }
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']) {
+        cursor: pointer;
+    }
+    :where(table, output, time) {
+        font-variant-numeric: tabular-nums;
+    }
+    :where(
+        a,
+        button,
+        [role='button'],
+        [tabindex],
+        input:is([type='checkbox'], [type='radio'], [type='range'])
+    ):focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+    }
+    :where(
+        input:not([type='checkbox'], [type='radio'], [type='range']),
+        textarea,
+        select
+    ):focus-visible {
+        outline: 2px solid transparent;
+        box-shadow: 0 0 0 2px color-mix(in oklab, var(--focus) 22%, transparent);
+    }
+    :where(input, textarea, select)[aria-invalid='true']:focus-visible {
+        box-shadow: 0 0 0 2px color-mix(in oklab, var(--danger-text) 22%, transparent);
+    }
+    .theme-switching * {
+        transition: none !important;
+    }
+}
+
+/* UserGrid dot: <span className="dot" data-reason={reason} data-enabled={enabled} />.
+   Shape + size carry the state, not color alone; a rule that serves false is a hollow square. */
+@layer components {
+    .dot {
+        width: 46%;
+        aspect-ratio: 1;
+        border-radius: 9999px;
+        background: var(--off);
+        transition:
+            background-color 150ms,
+            width 150ms,
+            border-radius 150ms;
+    }
+    .dot[data-reason='ROLLOUT_IN'] {
+        width: 74%;
+        background: var(--on);
+    }
+    .dot[data-reason='RULE_MATCH'][data-enabled='true'] {
+        width: 70%;
+        border-radius: 26%;
+        background: var(--rule);
+    }
+    .dot[data-reason='RULE_MATCH'][data-enabled='false'] {
+        width: 66%;
+        border-radius: 26%;
+        background: transparent;
+        border: 1.5px solid var(--muted);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .dot {
+            transition: none;
+        }
+    }
+}

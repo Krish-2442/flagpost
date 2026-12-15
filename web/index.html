@@ -3,6 +3,19 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="color-scheme" content="light dark" />
+        <script>
+            (function () {
+                var theme = 'system';
+                try {
+                    theme = localStorage.getItem('fp:theme') || 'system';
+                } catch (e) {}
+                var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var isDark = theme === 'dark' || (theme !== 'light' && systemDark);
+                document.documentElement.classList.toggle('dark', isDark);
+                document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+            })();
+        </script>
         <title>Flagpost</title>
     </head>
     <body>
