@@ -15,6 +15,7 @@ export default defineConfig({
             LOG_LEVEL: 'silent',
             CORS_ORIGINS: 'http://localhost:5174',
             DATABASE_URL: testDatabaseUrl,
+            JWT_SECRET: 'test-only-secret-that-is-at-least-32-chars',
         },
     },
 });

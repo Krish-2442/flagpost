@@ -7,6 +7,7 @@ const envSchema = z.object({
         .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
         .default('info'),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
     CORS_ORIGINS: z
         .string()
         .default('http://localhost:5174')

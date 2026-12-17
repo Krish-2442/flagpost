@@ -9,6 +9,8 @@ import { AppError } from './lib/app-error.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma-client.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { demoRouter } from './modules/demo/demo.routes.js';
 
 export function createApp(): Express {
     const app = express();
@@ -40,6 +42,9 @@ export function createApp(): Express {
         }
         res.json({ status: 'ok' });
     });
+
+    app.use('/api', authRouter);
+    app.use('/api', demoRouter);
 
     app.use(notFoundHandler);
     app.use(errorHandler);

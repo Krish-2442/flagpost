@@ -1,0 +1,189 @@
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { createApp } from '../../src/app.js';
+import { prisma } from '../../src/lib/prisma-client.js';
+import { hashPassword, verifyPassword } from '../../src/lib/password.js';
+import { signToken } from '../../src/lib/jwt.js';
+import { disconnectDatabase, resetDatabase } from '../helpers/test-db.js';
+
+const app = createApp();
+
+const owner = { workspaceName: 'Acme', email: 'Owner@Acme.test', password: 'correct-horse-1' };
+
+async function registerOwner(): Promise<{ token: string; workspaceId: string }> {
+    const res = await request(app).post('/api/auth/register').send(owner);
+    expect(res.status).toBe(201);
+    return { token: res.body.token, workspaceId: res.body.user.workspaceId };
+}
+
+async function addMember(adminToken: string, email: string, role: string): Promise<string> {
+    const created = await request(app)
+        .post('/api/members')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ email, role, password: 'member-pass-1' });
+    expect(created.status).toBe(201);
+
+    const login = await request(app)
+        .post('/api/auth/login')
+        .send({ email, password: 'member-pass-1' });
+    expect(login.status).toBe(200);
+    return login.body.token;
+}
+
+beforeEach(async () => {
+    await resetDatabase();
+});
+
+afterAll(async () => {
+    await disconnectDatabase();
+});
+
+describe('password hashing', () => {
+    it('verifies the right password and rejects a wrong or malformed hash', async () => {
+        const stored = await hashPassword('s3cret-pass');
+
+        expect(stored).toMatch(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
+        expect(await verifyPassword('s3cret-pass', stored)).toBe(true);
+        expect(await verifyPassword('s3cret-pasS', stored)).toBe(false);
+        expect(await verifyPassword('s3cret-pass', 'bcrypt$abc$def')).toBe(false);
+    });
+});
+
+describe('POST /api/auth/register', () => {
+    it('creates an ADMIN with a lowercase email and seeds development + production', async () => {
+        const res = await request(app).post('/api/auth/register').send(owner);
+
+        expect(res.status).toBe(201);
+        expect(res.body.user).toMatchObject({ email: 'owner@acme.test', role: 'ADMIN' });
+        expect(res.body.user.passwordHash).toBeUndefined();
+
+        const envs = await prisma.environment.findMany({
+            where: { workspaceId: res.body.user.workspaceId },
+            orderBy: { key: 'asc' },
+        });
+        expect(envs.map((env) => env.key)).toEqual(['development', 'production']);
+    });
+
+    it('rejects a duplicate email with 409 regardless of case', async () => {
+        await registerOwner();
+
+        const res = await request(app)
+            .post('/api/auth/register')
+            .send({ ...owner, email: 'OWNER@acme.test' });
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('EMAIL_TAKEN');
+        expect(await prisma.workspace.count()).toBe(1);
+    });
+
+    it('rejects a short password with 400', async () => {
+        const res = await request(app)
+            .post('/api/auth/register')
+            .send({ ...owner, password: 'short' });
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+});
+
+describe('POST /api/auth/login', () => {
+    it('returns a token that works on /api/auth/me', async () => {
+        await registerOwner();
+
+        const login = await request(app)
+            .post('/api/auth/login')
+            .send({ email: 'owner@acme.test', password: owner.password });
+        expect(login.status).toBe(200);
+
+        const me = await request(app)
+            .get('/api/auth/me')
+            .set('Authorization', `Bearer ${login.body.token}`);
+        expect(me.status).toBe(200);
+        expect(me.body.workspace).toMatchObject({ name: 'Acme', isDemo: false });
+        expect(me.body.environments).toHaveLength(2);
+        expect(me.body.environments[0]).toMatchObject({ key: 'development', configVersion: 0 });
+    });
+
+    it('returns the same 401 for a wrong password and an unknown email', async () => {
+        await registerOwner();
+
+        const wrongPassword = await request(app)
+            .post('/api/auth/login')
+            .send({ email: 'owner@acme.test', password: 'not-the-password' });
+        const unknownEmail = await request(app)
+            .post('/api/auth/login')
+            .send({ email: 'nobody@acme.test', password: owner.password });
+
+        expect(wrongPassword.status).toBe(401);
+        expect(unknownEmail.status).toBe(401);
+        expect(wrongPassword.body).toEqual(unknownEmail.body);
+    });
+});
+
+describe('GET /api/auth/me', () => {
+    it('rejects a missing, malformed or forged token with 401', async () => {
+        const missing = await request(app).get('/api/auth/me');
+        const malformed = await request(app)
+            .get('/api/auth/me')
+            .set('Authorization', 'Bearer not-a-jwt');
+        const forged = await request(app)
+            .get('/api/auth/me')
+            .set('Authorization', `Bearer ${(await registerOwner()).token}x`);
+
+        expect(missing.status).toBe(401);
+        expect(malformed.status).toBe(401);
+        expect(forged.status).toBe(401);
+    });
+
+    it('rejects a valid token whose user was deleted', async () => {
+        const token = await signToken({
+            userId: '00000000-0000-0000-0000-000000000000',
+            workspaceId: '00000000-0000-0000-0000-000000000000',
+            role: 'ADMIN',
+        });
+
+        const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
+
+        expect(res.status).toBe(401);
+    });
+});
+
+describe('POST /api/members', () => {
+    it('lets an ADMIN add a member to the same workspace', async () => {
+        const { token, workspaceId } = await registerOwner();
+
+        const res = await request(app)
+            .post('/api/members')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ email: 'Dev@Acme.test', role: 'EDITOR', password: 'member-pass-1' });
+
+        expect(res.status).toBe(201);
+        expect(res.body.user).toMatchObject({
+            email: 'dev@acme.test',
+            role: 'EDITOR',
+            workspaceId,
+        });
+    });
+
+    it('blocks VIEWER and EDITOR with 403', async () => {
+        const { token } = await registerOwner();
+        const viewerToken = await addMember(token, 'viewer@acme.test', 'VIEWER');
+        const editorToken = await addMember(token, 'editor@acme.test', 'EDITOR');
+        const body = { email: 'sneaky@acme.test', role: 'ADMIN', password: 'member-pass-1' };
+
+        const asViewer = await request(app)
+            .post('/api/members')
+            .set('Authorization', `Bearer ${viewerToken}`)
+            .send(body);
+        const asEditor = await request(app)
+            .post('/api/members')
+            .set('Authorization', `Bearer ${editorToken}`)
+            .send(body);
+
+        expect(asViewer.status).toBe(403);
+        expect(asViewer.body.error.code).toBe('FORBIDDEN');
+        expect(asEditor.status).toBe(403);
+        expect(await prisma.user.count({ where: { email: 'sneaky@acme.test' } })).toBe(0);
+    });
+});
