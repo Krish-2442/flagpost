@@ -1,10 +1,6 @@
 @import 'tailwindcss';
 
-/* Flagpost theme — Cobalt Instrument. Semantic tokens only; components never use dark: classes.
-   Contrast (WCAG 2): dark buttons #f4f6fa on accent #305cd4 = 5.4:1, on danger #b53830 = 5.4:1.
-   Input borders rest at ~1.6:1 (calm) and step to >= 3.0:1 on hover; focus ring color is 5.7:1. */
-
-@custom-variant dark (&:where(.dark, .dark *));
+/* Semantic color tokens. Components use them through Tailwind classes, never raw hex values. */
 
 :root {
     color-scheme: light;
@@ -124,12 +120,6 @@
     }
     :where(input, textarea, select)[aria-invalid='true']:focus-visible {
         box-shadow: 0 0 0 2px color-mix(in oklab, var(--danger-text) 22%, transparent);
-    }
-    .theme-switching,
-    .theme-switching *,
-    .theme-switching *::before,
-    .theme-switching *::after {
-        transition: none !important;
     }
 }
 
