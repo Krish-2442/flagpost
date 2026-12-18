@@ -21,6 +21,12 @@ export interface AuthResult {
     user: PublicUser;
 }
 
+export interface MeResult {
+    user: PublicUser;
+    workspace: { id: string; name: string; isDemo: boolean };
+    environments: { id: string; key: string; configVersion: number }[];
+}
+
 export function toPublicUser(user: User): PublicUser {
     return { id: user.id, email: user.email, role: user.role, workspaceId: user.workspaceId };
 }
@@ -76,7 +82,7 @@ export async function login(input: LoginInput): Promise<AuthResult> {
     return { token: await issueToken(user), user: toPublicUser(user) };
 }
 
-export async function getMe(auth: AuthContext) {
+export async function getMe(auth: AuthContext): Promise<MeResult> {
     const user = await prisma.user.findUnique({
         where: { id: auth.userId },
         include: {

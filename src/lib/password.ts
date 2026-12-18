@@ -1,19 +1,24 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
-
-const scryptAsync = promisify(scrypt) as (
-    password: string,
-    salt: Buffer,
-    keylen: number,
-) => Promise<Buffer>;
 
 const SALT_BYTES = 16;
 const KEY_BYTES = 64;
 
+function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+        scrypt(password, salt, KEY_BYTES, (err, key) => {
+            if (err) {
+                reject(err);
+            } else {
+                resolve(key);
+            }
+        });
+    });
+}
+
 // Stored as `scrypt$<salt hex>$<key hex>` so the format can be detected if parameters change.
 export async function hashPassword(password: string): Promise<string> {
     const salt = randomBytes(SALT_BYTES);
-    const key = await scryptAsync(password, salt, KEY_BYTES);
+    const key = await deriveKey(password, salt);
     return `scrypt$${salt.toString('hex')}$${key.toString('hex')}`;
 }
 
@@ -29,6 +34,6 @@ export async function verifyPassword(password: string, stored: string): Promise<
         return false;
     }
 
-    const actual = await scryptAsync(password, salt, KEY_BYTES);
+    const actual = await deriveKey(password, salt);
     return timingSafeEqual(actual, expected);
 }

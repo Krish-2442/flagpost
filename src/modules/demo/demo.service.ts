@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import type { FlagSnapshot, Rule } from '../../../shared/flag-types.js';
+import { AuditAction } from '../../generated/prisma/client.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { hashPassword } from '../../lib/password.js';
 import { prisma } from '../../lib/prisma-client.js';
@@ -79,7 +80,7 @@ export async function createDemoWorkspace(): Promise<DemoResult> {
                     flagId: flag.id,
                     environmentId: env.id,
                     actorId: guest.id,
-                    action: 'CREATE' as const,
+                    action: AuditAction.CREATE,
                     toVersion: 1,
                     after: toJson(demoFlag.snapshot),
                 })),

@@ -1,4 +1,5 @@
 import { jwtVerify, SignJWT } from 'jose';
+import { z } from 'zod';
 
 import { env } from '../config/env.js';
 import type { Role } from '../generated/prisma/client.js';
@@ -10,7 +11,11 @@ export interface AuthContext {
 }
 
 const secret = new TextEncoder().encode(env.JWT_SECRET);
-const ROLES: string[] = ['ADMIN', 'EDITOR', 'VIEWER'];
+const claimsSchema = z.object({
+    sub: z.string(),
+    wid: z.string(),
+    role: z.enum(['ADMIN', 'EDITOR', 'VIEWER']),
+});
 
 export async function signToken(auth: AuthContext): Promise<string> {
     return new SignJWT({ wid: auth.workspaceId, role: auth.role })
@@ -25,16 +30,17 @@ export async function signToken(auth: AuthContext): Promise<string> {
 export async function verifyToken(token: string): Promise<AuthContext | null> {
     try {
         const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
-        const { sub, wid, role } = payload;
+        const claims = claimsSchema.safeParse(payload);
 
-        if (typeof sub !== 'string' || typeof wid !== 'string' || typeof role !== 'string') {
-            return null;
-        }
-        if (!ROLES.includes(role)) {
+        if (!claims.success) {
             return null;
         }
 
-        return { userId: sub, workspaceId: wid, role: role as Role };
+        return {
+            userId: claims.data.sub,
+            workspaceId: claims.data.wid,
+            role: claims.data.role,
+        };
     } catch {
         return null;
     }
