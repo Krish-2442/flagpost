@@ -14,6 +14,16 @@ export const loginLimiter = rateLimit({
     },
 });
 
+export const registerLimiter = rateLimit({
+    windowMs: FIFTEEN_MINUTES,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req, _res, next) => {
+        next(new AppError(429, 'RATE_LIMITED', 'Too many sign-up attempts, try again later'));
+    },
+});
+
 export const demoLimiter = rateLimit({
     windowMs: FIFTEEN_MINUTES,
     limit: 5,

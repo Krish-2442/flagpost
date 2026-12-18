@@ -11,8 +11,15 @@ const app = createApp();
 
 const owner = { workspaceName: 'Acme', email: 'Owner@Acme.test', password: 'correct-horse-1' };
 
+let ipCounter = 0;
+
+// trust proxy = 1, so a fresh forwarded IP keeps helper calls out of the shared register bucket.
 async function registerOwner(): Promise<{ token: string; workspaceId: string }> {
-    const res = await request(app).post('/api/auth/register').send(owner);
+    ipCounter += 1;
+    const res = await request(app)
+        .post('/api/auth/register')
+        .set('X-Forwarded-For', `198.51.100.${ipCounter}`)
+        .send(owner);
     expect(res.status).toBe(201);
     return { token: res.body.token, workspaceId: res.body.user.workspaceId };
 }
@@ -84,6 +91,31 @@ describe('POST /api/auth/register', () => {
 
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('returns 429 after 10 attempts from the same IP in 15 minutes', async () => {
+        const body = { ...owner, password: 'short' };
+
+        for (let i = 0; i < 10; i++) {
+            const res = await request(app)
+                .post('/api/auth/register')
+                .set('X-Forwarded-For', '203.0.113.9')
+                .send(body);
+            expect(res.status).toBe(400);
+        }
+
+        const limited = await request(app)
+            .post('/api/auth/register')
+            .set('X-Forwarded-For', '203.0.113.9')
+            .send(body);
+        const otherIp = await request(app)
+            .post('/api/auth/register')
+            .set('X-Forwarded-For', '203.0.113.10')
+            .send(body);
+
+        expect(limited.status).toBe(429);
+        expect(limited.body.error.code).toBe('RATE_LIMITED');
+        expect(otherIp.status).toBe(400);
     });
 });
 
