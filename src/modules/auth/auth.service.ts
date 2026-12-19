@@ -35,7 +35,7 @@ export async function issueToken(user: User): Promise<string> {
     return signToken({ userId: user.id, workspaceId: user.workspaceId, role: user.role });
 }
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
     return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 }
 
