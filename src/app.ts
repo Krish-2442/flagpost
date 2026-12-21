@@ -11,7 +11,10 @@ import { prisma } from './lib/prisma-client.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { demoRouter } from './modules/demo/demo.routes.js';
+import { environmentsRouter } from './modules/environments/environments.routes.js';
 import { flagsRouter } from './modules/flags/flags.routes.js';
+import { sdkKeysRouter } from './modules/sdk-keys/sdk-keys.routes.js';
+import { sdkRouter } from './modules/sdk/sdk.routes.js';
 
 export function createApp(): Express {
     const app = express();
@@ -47,6 +50,9 @@ export function createApp(): Express {
     app.use('/api', authRouter);
     app.use('/api', demoRouter);
     app.use('/api', flagsRouter);
+    app.use('/api', environmentsRouter);
+    app.use('/api', sdkKeysRouter);
+    app.use('/sdk/v1', sdkRouter);
 
     app.use(notFoundHandler);
     app.use(errorHandler);
