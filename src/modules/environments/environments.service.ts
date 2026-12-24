@@ -1,8 +1,13 @@
+import type { Response } from 'express';
+
 import type { FlagSnapshot } from '../../../shared/flag-types.js';
 import { AppError } from '../../lib/app-error.js';
 import { ifNoneMatchHits, toEtag } from '../../lib/etag.js';
 import type { AuthContext } from '../../lib/jwt.js';
+import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma-client.js';
+import * as sseHub from '../../lib/sse-hub.js';
+import { consumeStreamTicket, issueStreamTicket } from '../../lib/stream-tickets.js';
 import { snapshotSchema } from '../flags/flags.validation.js';
 
 export interface EnvironmentConfig {
@@ -68,4 +73,47 @@ export async function getDashboardConfig(
     }
 
     return resolveConditionalConfig(environmentId, environment.configVersion, ifNoneMatch);
+}
+
+export async function createStreamTicket(
+    auth: AuthContext,
+    environmentId: string,
+): Promise<string> {
+    const environment = await prisma.environment.findFirst({
+        where: { id: environmentId, workspaceId: auth.workspaceId },
+        select: { id: true },
+    });
+    if (!environment) {
+        throw new AppError(404, 'ENVIRONMENT_NOT_FOUND', 'Environment not found');
+    }
+
+    return issueStreamTicket(auth.userId, environment.id);
+}
+
+export function redeemStreamTicket(ticket: string, environmentId: string): void {
+    const entry = consumeStreamTicket(ticket);
+    if (!entry || entry.environmentId !== environmentId) {
+        throw new AppError(
+            401,
+            'INVALID_STREAM_TICKET',
+            'Stream ticket is invalid, expired or already used',
+        );
+    }
+}
+
+export async function streamVersions(environmentId: string, res: Response): Promise<void> {
+    // Subscribe before reading, so a commit between the two is broadcast instead of missed.
+    sseHub.subscribe(environmentId, res);
+
+    try {
+        const environment = await prisma.environment.findUniqueOrThrow({
+            where: { id: environmentId },
+            select: { configVersion: true },
+        });
+        sseHub.sendVersion(res, Number(environment.configVersion));
+    } catch (err) {
+        // Headers are already sent, so ending the stream is the only way to make clients retry.
+        logger.error({ err, environmentId }, 'Could not read the initial stream version');
+        res.end();
+    }
 }

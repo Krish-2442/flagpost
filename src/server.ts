@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
+import { closeAll } from './lib/sse-hub.js';
 
 const app = createApp();
 
@@ -13,7 +14,8 @@ function shutdown(signal: string): void {
     server.close(() => {
         process.exit(0);
     });
-    // SSE connections never close on their own, so force exit after a grace period.
+    // SSE connections never close on their own and would keep server.close() waiting.
+    closeAll();
     setTimeout(() => process.exit(1), 10_000).unref();
 }
 

@@ -3,6 +3,7 @@ import type { FlagConfig, Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
 import type { AuthContext } from '../../lib/jwt.js';
 import { prisma } from '../../lib/prisma-client.js';
+import * as sseHub from '../../lib/sse-hub.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
 import { snapshotSchema } from './flags.validation.js';
 import type { CreateFlagInput, SnapshotInput } from './flags.validation.js';
@@ -147,7 +148,7 @@ async function applyConfigChange(
 ): Promise<ConfigWriteResult> {
     const configId = { flagId: target.flagId, environmentId: target.environmentId };
 
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
         // FOR UPDATE serialises writers on this row; lock order is always flag_configs -> environments.
         const rows = await tx.$queryRaw<LockedConfigRow[]>`
             SELECT enabled, rollout_bps AS "rolloutBps", rules, version
@@ -210,6 +211,10 @@ async function applyConfigChange(
             configVersion: Number(environment.configVersion),
         };
     });
+
+    // Only after commit: a client refetching on this event must be able to read the new version.
+    sseHub.broadcast(target.environmentId, result.configVersion);
+    return result;
 }
 
 export async function listFlags(auth: AuthContext): Promise<FlagSummary[]> {
@@ -223,7 +228,7 @@ export async function listFlags(auth: AuthContext): Promise<FlagSummary[]> {
 
 export async function createFlag(auth: AuthContext, input: CreateFlagInput): Promise<FlagSummary> {
     try {
-        return await prisma.$transaction(async (tx) => {
+        const { summary, bumped } = await prisma.$transaction(async (tx) => {
             const environments = await tx.environment.findMany({
                 where: { workspaceId: auth.workspaceId },
                 select: { id: true },
@@ -257,13 +262,19 @@ export async function createFlag(auth: AuthContext, input: CreateFlagInput): Pro
             });
 
             // A new flag changes every environment's payload, so every SDK must see a new version.
-            await tx.environment.updateMany({
+            const bumped = await tx.environment.updateManyAndReturn({
                 where: { workspaceId: auth.workspaceId },
                 data: { configVersion: { increment: 1 } },
+                select: { id: true, configVersion: true },
             });
 
-            return toFlagSummary(flag);
+            return { summary: toFlagSummary(flag), bumped };
         });
+
+        for (const environment of bumped) {
+            sseHub.broadcast(environment.id, Number(environment.configVersion));
+        }
+        return summary;
     } catch (err) {
         if (isUniqueViolation(err)) {
             throw new AppError(409, 'FLAG_KEY_TAKEN', `Flag ${input.key} already exists`);

@@ -10,3 +10,7 @@ environmentsRouter.get(
     requireAuth,
     environmentsController.getConfig,
 );
+environmentsRouter.post('/stream-tickets', requireAuth, environmentsController.createStreamTicket);
+
+// EventSource cannot send headers, so this route is authorised by a single-use ticket.
+environmentsRouter.get('/environments/:envId/stream', environmentsController.streamVersions);
