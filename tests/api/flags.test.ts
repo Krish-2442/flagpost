@@ -16,12 +16,12 @@ interface Workspace {
 let ipCounter = 0;
 
 // trust proxy = 1, so a fresh forwarded IP keeps setup out of the shared register bucket.
-async function setupWorkspace(): Promise<Workspace> {
+async function setupWorkspace(email = 'owner@acme.test'): Promise<Workspace> {
     ipCounter += 1;
     const registered = await request(app)
         .post('/api/auth/register')
         .set('X-Forwarded-For', `192.0.2.${ipCounter}`)
-        .send({ workspaceName: 'Acme', email: 'owner@acme.test', password: 'correct-horse-1' });
+        .send({ workspaceName: 'Acme', email, password: 'correct-horse-1' });
     expect(registered.status).toBe(201);
 
     const token: string = registered.body.token;
@@ -338,5 +338,59 @@ describe('audit history', () => {
         const res = await client.get('missing-flag', ws.devEnvId);
         expect(res.status).toBe(404);
         expect(res.body.error.code).toBe('FLAG_NOT_FOUND');
+    });
+});
+
+describe('flag access', () => {
+    it('lets a VIEWER read a flag but blocks every flag write with 403', async () => {
+        const member = { email: 'viewer@acme.test', password: 'member-pass-1' };
+        const added = await request(app)
+            .post('/api/members')
+            .set('Authorization', `Bearer ${ws.token}`)
+            .send({ ...member, role: 'VIEWER' });
+        expect(added.status).toBe(201);
+        const login = await request(app).post('/api/auth/login').send(member);
+        const viewer = api(login.body.token);
+        const created = await prisma.auditEvent.findFirstOrThrow({
+            where: { action: 'CREATE', environmentId: ws.devEnvId },
+        });
+
+        expect((await viewer.get('checkout', ws.devEnvId)).status).toBe(200);
+
+        const writes = [
+            await viewer.createFlag('sneaky'),
+            await viewer.put('checkout', ws.devEnvId, 1, halfRollout),
+            await viewer.kill('checkout', ws.devEnvId),
+            await viewer.rollback('checkout', ws.devEnvId, 1, created.id.toString()),
+        ];
+        for (const res of writes) {
+            expect(res.status).toBe(403);
+            expect(res.body.error.code).toBe('FORBIDDEN');
+        }
+        expect(await prisma.flag.count()).toBe(1);
+        expect((await configRow('checkout', ws.devEnvId)).version).toBe(1);
+    });
+
+    it('returns 404 when another workspace reads or changes a flag', async () => {
+        const other = await setupWorkspace('owner@other.test');
+        const outsider = api(other.token);
+
+        const unknownFlag = await outsider.get('checkout', ws.devEnvId);
+        expect(unknownFlag.status).toBe(404);
+        expect(unknownFlag.body.error.code).toBe('FLAG_NOT_FOUND');
+
+        // Owning a flag with the same key must not open the other workspace's environment.
+        expect((await outsider.createFlag('checkout')).status).toBe(201);
+        const attempts = [
+            await outsider.get('checkout', ws.devEnvId),
+            await outsider.audit('checkout', ws.devEnvId),
+            await outsider.put('checkout', ws.devEnvId, 1, halfRollout),
+            await outsider.kill('checkout', ws.devEnvId),
+        ];
+        for (const res of attempts) {
+            expect(res.status).toBe(404);
+            expect(res.body.error.code).toBe('ENVIRONMENT_NOT_FOUND');
+        }
+        expect((await configRow('checkout', ws.devEnvId)).version).toBe(1);
     });
 });
