@@ -219,6 +219,27 @@ describe('kill switch', () => {
         expect(event.before).toMatchObject({ enabled: true });
         expect(event.after).toMatchObject({ enabled: false, rules: withRule.rules });
     });
+
+    it('still works, and PUT can repair the row, when stored rules fail the schema', async () => {
+        const legacyRules = [{ id: 'bad', serve: true }];
+        const row = await configRow('checkout', ws.devEnvId);
+        await prisma.flagConfig.update({
+            where: { flagId_environmentId: { flagId: row.flagId, environmentId: ws.devEnvId } },
+            data: { enabled: true, rules: legacyRules },
+        });
+
+        const killed = await client.kill('checkout', ws.devEnvId);
+
+        expect(killed.status).toBe(200);
+        expect(killed.body.config).toMatchObject({ enabled: false, rules: [], version: 2 });
+        const event = await prisma.auditEvent.findFirstOrThrow({ where: { action: 'KILL' } });
+        expect(event.before).toEqual({ enabled: true, rolloutBps: 0, rules: legacyRules });
+        expect(event.after).toEqual({ enabled: false, rolloutBps: 0, rules: legacyRules });
+
+        const repaired = await client.put('checkout', ws.devEnvId, 2, withRule);
+        expect(repaired.status).toBe(200);
+        expect(repaired.body.config).toMatchObject({ ...withRule, version: 3 });
+    });
 });
 
 describe('rollback', () => {

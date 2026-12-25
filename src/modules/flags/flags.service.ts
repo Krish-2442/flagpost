@@ -2,6 +2,7 @@ import { AuditAction } from '../../generated/prisma/client.js';
 import type { FlagConfig, Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
 import type { AuthContext } from '../../lib/jwt.js';
+import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma-client.js';
 import * as sseHub from '../../lib/sse-hub.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
@@ -82,7 +83,7 @@ type ConfigChange =
 interface LockedConfigRow {
     enabled: boolean;
     rolloutBps: number;
-    rules: unknown;
+    rules: Prisma.InputJsonValue;
     version: number;
 }
 
@@ -101,19 +102,35 @@ function toFlagSummary(flag: FlagWithConfigs): FlagSummary {
     };
 }
 
-function toConfigView(flagKey: string, config: FlagConfig): FlagConfigView {
-    const snapshot = snapshotSchema.parse({
+// Unreadable rules serve the flag as off: ignoring them could turn on users that a rule blocks.
+export function readStoredSnapshot(config: FlagConfig): SnapshotInput {
+    const parsed = snapshotSchema.safeParse({
         enabled: config.enabled,
         rolloutBps: config.rolloutBps,
         rules: config.rules,
     });
+    if (parsed.success) {
+        return parsed.data;
+    }
 
+    logger.error(
+        {
+            flagId: config.flagId,
+            environmentId: config.environmentId,
+            issues: parsed.error.issues,
+        },
+        'Stored flag config is invalid, serving it as off',
+    );
+    return { enabled: false, rolloutBps: config.rolloutBps, rules: [] };
+}
+
+function toConfigView(flagKey: string, config: FlagConfig): FlagConfigView {
     return {
         flagKey,
         environmentId: config.environmentId,
         version: config.version,
         updatedAt: config.updatedAt,
-        ...snapshot,
+        ...readStoredSnapshot(config),
     };
 }
 
@@ -168,11 +185,12 @@ async function applyConfigChange(
             });
         }
 
-        const before = snapshotSchema.parse({
+        // Kept as stored, not validated, so a bad row can still be killed, repaired and audited.
+        const before = {
             enabled: current.enabled,
             rolloutBps: current.rolloutBps,
             rules: current.rules,
-        });
+        };
         const after = change.action === 'KILL' ? { ...before, enabled: false } : change.snapshot;
 
         const updated = await tx.flagConfig.update({

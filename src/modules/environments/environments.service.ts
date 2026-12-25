@@ -8,7 +8,7 @@ import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma-client.js';
 import * as sseHub from '../../lib/sse-hub.js';
 import { consumeStreamTicket, issueStreamTicket } from '../../lib/stream-tickets.js';
-import { snapshotSchema } from '../flags/flags.validation.js';
+import { readStoredSnapshot } from '../flags/flags.service.js';
 
 export interface EnvironmentConfig {
     environmentId: string;
@@ -33,11 +33,7 @@ export async function buildEnvironmentConfig(
 
     const flags: Record<string, FlagSnapshot> = {};
     for (const config of configs) {
-        flags[config.flag.key] = snapshotSchema.parse({
-            enabled: config.enabled,
-            rolloutBps: config.rolloutBps,
-            rules: config.rules,
-        });
+        flags[config.flag.key] = readStoredSnapshot(config);
     }
 
     return { environmentId, version, flags };

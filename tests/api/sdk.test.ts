@@ -178,6 +178,23 @@ describe('GET /sdk/v1/config', () => {
         expect(fresh.body.flags['new-checkout']).toEqual(ruleConfig);
     });
 
+    it('serves a flag with invalid stored rules as off without failing the others', async () => {
+        const ws = await setupWorkspace();
+        await createFlag(ws, 'dark-mode');
+        await createFlag(ws, 'new-checkout');
+        await putConfig(ws, 'dark-mode', ruleConfig);
+        await prisma.flagConfig.updateMany({
+            where: { environmentId: ws.devEnvId, flag: { key: 'new-checkout' } },
+            data: { enabled: true, rolloutBps: 10_000, rules: [{ id: 'bad', serve: false }] },
+        });
+
+        const res = await sdkConfig(await createKey(ws, 'SERVER'));
+
+        expect(res.status).toBe(200);
+        expect(res.body.flags['dark-mode']).toEqual(ruleConfig);
+        expect(res.body.flags['new-checkout']).toMatchObject({ enabled: false, rules: [] });
+    });
+
     it('rejects CLIENT keys with 403', async () => {
         const ws = await setupWorkspace();
         const clientKey = await createKey(ws, 'CLIENT');
