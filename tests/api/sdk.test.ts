@@ -278,6 +278,21 @@ describe('GET /api/environments/:envId/config', () => {
 });
 
 describe('POST /sdk/v1/evaluate', () => {
+    it('accepts any origin, while the other SDK routes keep the allowlist', async () => {
+        const origin = 'https://shop.example';
+        const preflight = await request(app)
+            .options('/sdk/v1/evaluate')
+            .set('Origin', origin)
+            .set('Access-Control-Request-Method', 'POST');
+        const evaluated = await request(app).post('/sdk/v1/evaluate').set('Origin', origin);
+        const config = await request(app).get('/sdk/v1/config').set('Origin', origin);
+
+        expect(preflight.status).toBe(204);
+        expect(preflight.headers['access-control-allow-origin']).toBe('*');
+        expect(evaluated.headers['access-control-allow-origin']).toBe('*');
+        expect(config.headers['access-control-allow-origin']).toBeUndefined();
+    });
+
     it('returns decisions with explain traces and never exposes rules', async () => {
         const ws = await setupWorkspace();
         await createFlag(ws, 'dark-mode');

@@ -25,6 +25,15 @@ export function createApp(): Express {
     app.set('etag', false);
 
     app.use(helmet());
+    // CLIENT keys are used from customers' own websites, so this one route accepts any origin.
+    app.use(
+        '/sdk/v1/evaluate',
+        cors({
+            origin: '*',
+            methods: ['POST'],
+            allowedHeaders: ['Authorization', 'Content-Type'],
+        }),
+    );
     app.use(
         cors({
             origin: env.CORS_ORIGINS,
