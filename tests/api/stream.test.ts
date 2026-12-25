@@ -1,9 +1,14 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
+import type { Response as ExpressResponse } from 'express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { consumeStreamTicket, issueStreamTicket } from '../../src/lib/stream-tickets.js';
+import { streamVersions } from '../../src/modules/environments/environments.service.js';
 import {
     createFlag,
     createWorkspace,
@@ -153,6 +158,33 @@ describe('version streams', () => {
             const retried = await openStream('/sdk/v1/stream', ws.serverKey);
             expect(retried.status).toBe(200);
         });
+    });
+
+    it('does not keep a slot for clients that left before the stream opened', async () => {
+        let finished = 0;
+        // Opens the stream only after the client is gone, like a disconnect during key lookup.
+        const lateServer = createServer((_req, res) => {
+            res.once('close', () => {
+                void streamVersions(ws.devEnvId, res as ExpressResponse).then(() => {
+                    finished += 1;
+                });
+            });
+        });
+        await new Promise<void>((resolve) => lateServer.listen(0, resolve));
+        const { port } = lateServer.address() as AddressInfo;
+
+        for (let i = 0; i < 100; i++) {
+            const abort = new AbortController();
+            const received = once(lateServer, 'request');
+            const pending = fetch(`http://127.0.0.1:${port}`, { signal: abort.signal });
+            await received;
+            abort.abort();
+            await expect(pending).rejects.toThrow();
+        }
+        await vi.waitFor(() => expect(finished).toBe(100), { timeout: 5_000 });
+        await stopServer(lateServer);
+
+        expect((await openStream('/sdk/v1/stream', ws.serverKey)).status).toBe(200);
     });
 
     it('refuses CLIENT keys', async () => {

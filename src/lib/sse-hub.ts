@@ -9,6 +9,11 @@ const RETRY_MS = 5_000;
 const streams = new Map<string, Set<Response>>();
 
 export function subscribe(environmentId: string, res: Response): void {
+    // The client can leave during auth; 'close' has then already fired and would never free the slot.
+    if (res.destroyed) {
+        return;
+    }
+
     const subscribers = streams.get(environmentId) ?? new Set<Response>();
     if (subscribers.size >= MAX_STREAMS_PER_ENVIRONMENT) {
         throw new AppError(
