@@ -12,13 +12,16 @@ interface ErrorBody {
     };
 }
 
-function isBodyParseError(err: unknown): boolean {
-    return (
-        typeof err === 'object' &&
-        err !== null &&
-        'type' in err &&
-        err.type === 'entity.parse.failed'
-    );
+function hasErrorType(err: unknown, type: string): boolean {
+    return typeof err === 'object' && err !== null && 'type' in err && err.type === type;
+}
+
+// Express and body-parser put a 4xx `status` on errors caused by the request itself.
+function getClientErrorStatus(err: unknown): number | null {
+    if (!(err instanceof Error) || !('status' in err) || typeof err.status !== 'number') {
+        return null;
+    }
+    return err.status >= 400 && err.status < 500 ? err.status : null;
 }
 
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
@@ -49,8 +52,23 @@ export function errorHandler(
         return;
     }
 
-    if (isBodyParseError(err)) {
+    if (hasErrorType(err, 'entity.parse.failed')) {
         res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Malformed JSON body' } });
+        return;
+    }
+
+    if (hasErrorType(err, 'entity.too.large')) {
+        res.status(413).json({
+            error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' },
+        });
+        return;
+    }
+
+    const clientErrorStatus = getClientErrorStatus(err);
+    if (clientErrorStatus !== null) {
+        res.status(clientErrorStatus).json({
+            error: { code: 'BAD_REQUEST', message: 'The request could not be read' },
+        });
         return;
     }
 

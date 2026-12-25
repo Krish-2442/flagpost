@@ -76,4 +76,20 @@ describe('error handling', () => {
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('INVALID_JSON');
     });
+
+    it('returns 413 for a body over the 100kb limit', async () => {
+        const res = await request(app)
+            .post('/api/auth/login')
+            .send({ email: 'a@acme.test', password: 'x'.repeat(101 * 1024) });
+
+        expect(res.status).toBe(413);
+        expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+    });
+
+    it('returns 400 for a badly encoded URL parameter', async () => {
+        const res = await request(app).delete('/api/sdk-keys/%E0%A4%A');
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('BAD_REQUEST');
+    });
 });
