@@ -311,11 +311,16 @@ describe('POST /sdk/v1/evaluate', () => {
 
         const res = await evaluate(clientKey, {
             context: { key: 'user-002' },
-            flagKeys: ['dark-mode', 'ghost-flag'],
+            flagKeys: ['dark-mode', 'ghost-flag', 'constructor'],
         });
         expect(res.status).toBe(200);
-        expect(Object.keys(res.body.evaluations)).toEqual(['dark-mode', 'ghost-flag']);
+        expect(Object.keys(res.body.evaluations)).toEqual([
+            'dark-mode',
+            'ghost-flag',
+            'constructor',
+        ]);
         expect(res.body.evaluations['ghost-flag'].reason).toBe('FLAG_NOT_FOUND');
+        expect(res.body.evaluations['constructor'].reason).toBe('FLAG_NOT_FOUND');
     });
 
     it('rejects SERVER keys and invalid contexts', async () => {

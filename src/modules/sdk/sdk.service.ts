@@ -49,7 +49,9 @@ export async function evaluateForClient(
     const flagKeys = input.flagKeys ?? Object.keys(config.flags);
     const evaluations: Record<string, Evaluation> = {};
     for (const flagKey of flagKeys) {
-        evaluations[flagKey] = evaluateFlag(config.flags[flagKey], flagKey, context);
+        // hasOwn keeps keys like "constructor" from resolving to Object.prototype members.
+        const snapshot = Object.hasOwn(config.flags, flagKey) ? config.flags[flagKey] : undefined;
+        evaluations[flagKey] = evaluateFlag(snapshot, flagKey, context);
     }
 
     return { version: config.version, evaluations };
