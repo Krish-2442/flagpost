@@ -20,7 +20,10 @@ export function useFlagConfig(flagKey: string, environmentId: string) {
     const queryKey = ['flag-config', environmentId, flagKey];
 
     function handleWritten(config: FlagConfig) {
-        queryClient.setQueryData(queryKey, config);
+        // A newer config can arrive through the stream before this response does.
+        queryClient.setQueryData<FlagConfig>(queryKey, (current) =>
+            current && current.version > config.version ? current : config,
+        );
         refreshEnvironment(queryClient, environmentId);
     }
 

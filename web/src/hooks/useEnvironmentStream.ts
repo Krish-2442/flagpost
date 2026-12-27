@@ -34,6 +34,9 @@ async function fetchConfig(
 
 export function refreshEnvironment(queryClient: QueryClient, environmentId: string): void {
     void queryClient.invalidateQueries({ queryKey: ['env-config', environmentId] });
+}
+
+function refreshFlagQueries(queryClient: QueryClient, environmentId: string): void {
     void queryClient.invalidateQueries({ queryKey: ['flag-config', environmentId] });
     void queryClient.invalidateQueries({ queryKey: ['audit', environmentId] });
     void queryClient.invalidateQueries({ queryKey: ['flags'] });
@@ -44,11 +47,15 @@ export function useEnvironmentStream(environmentId: string) {
     const [status, setStatus] = useState<StreamStatus>('connecting');
     const query = useQuery({
         queryKey: ['env-config', environmentId],
-        queryFn: () =>
-            fetchConfig(
-                environmentId,
-                queryClient.getQueryData<CachedConfig>(['env-config', environmentId]),
-            ),
+        queryFn: async () => {
+            const cached = queryClient.getQueryData<CachedConfig>(['env-config', environmentId]);
+            const next = await fetchConfig(environmentId, cached);
+            // Every refresh goes through this query, so a new version must also reload the flag.
+            if (cached && next.config.version !== cached.config.version) {
+                refreshFlagQueries(queryClient, environmentId);
+            }
+            return next;
+        },
         refetchOnWindowFocus: 'always',
     });
     const configLoaded = query.data !== undefined;
