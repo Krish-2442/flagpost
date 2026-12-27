@@ -8,6 +8,7 @@ import ThemeToggle from './components/ThemeToggle.tsx';
 import WakeBanner from './components/WakeBanner.tsx';
 import { useServerWake } from './hooks/useServerWake.ts';
 import DashboardPage from './pages/DashboardPage.tsx';
+import FlagPage from './pages/FlagPage.tsx';
 import LoginPage from './pages/LoginPage.tsx';
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
     const server = useServerWake();
     const [signedIn, setSignedIn] = useState(() => getSession() !== null);
     const [sessionExpired, setSessionExpired] = useState(false);
+    const [selectedFlagKey, setSelectedFlagKey] = useState<string | null>(null);
     const serverReady = server.status === 'ready';
 
     useEffect(() => {
@@ -22,6 +24,7 @@ function App() {
             setSession(null);
             queryClient.clear();
             setSignedIn(false);
+            setSelectedFlagKey(null);
             setSessionExpired(true);
         }
 
@@ -40,6 +43,7 @@ function App() {
         // Cached flags belong to this workspace and must not show for the next user.
         queryClient.clear();
         setSignedIn(false);
+        setSelectedFlagKey(null);
     }
 
     return (
@@ -63,14 +67,18 @@ function App() {
                     </div>
                 </div>
             </header>
-            {signedIn ? (
-                <DashboardPage serverReady={serverReady} />
-            ) : (
+            {!signedIn && (
                 <LoginPage
                     serverReady={serverReady}
                     sessionExpired={sessionExpired}
                     onSignedIn={handleSignedIn}
                 />
+            )}
+            {signedIn && selectedFlagKey === null && (
+                <DashboardPage serverReady={serverReady} onOpenFlag={setSelectedFlagKey} />
+            )}
+            {signedIn && selectedFlagKey !== null && (
+                <FlagPage flagKey={selectedFlagKey} onBack={() => setSelectedFlagKey(null)} />
             )}
         </div>
     );

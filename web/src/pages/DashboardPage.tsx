@@ -8,11 +8,13 @@ import CreateFlagForm from '../components/CreateFlagForm.tsx';
 
 interface DashboardPageProps {
     serverReady: boolean;
+    onOpenFlag: (flagKey: string) => void;
 }
 
 interface FlagTableProps {
     flags: FlagSummary[];
     environments: Me['environments'];
+    onOpenFlag: (flagKey: string) => void;
 }
 
 function EnvironmentStatus({ config }: { config: FlagEnvironment | undefined }) {
@@ -28,7 +30,7 @@ function EnvironmentStatus({ config }: { config: FlagEnvironment | undefined }) 
     );
 }
 
-function FlagTable({ flags, environments }: FlagTableProps) {
+function FlagTable({ flags, environments, onOpenFlag }: FlagTableProps) {
     return (
         <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-surface">
             <table className="w-full text-left text-sm">
@@ -52,9 +54,13 @@ function FlagTable({ flags, environments }: FlagTableProps) {
                     {flags.map((flag) => (
                         <tr key={flag.key}>
                             <th scope="row" className="px-4 py-3 font-normal">
-                                <span className="font-mono font-medium wrap-anywhere">
+                                <button
+                                    type="button"
+                                    onClick={() => onOpenFlag(flag.key)}
+                                    className="text-left font-mono font-medium wrap-anywhere text-accent-text hover:underline"
+                                >
                                     {flag.key}
-                                </span>
+                                </button>
                                 {flag.description && (
                                     <span className="mt-0.5 block text-text-secondary">
                                         {flag.description}
@@ -78,7 +84,7 @@ function FlagTable({ flags, environments }: FlagTableProps) {
     );
 }
 
-function DashboardPage({ serverReady }: DashboardPageProps) {
+function DashboardPage({ serverReady, onOpenFlag }: DashboardPageProps) {
     const [creating, setCreating] = useState(false);
     const me = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: serverReady });
     const flags = useQuery({ queryKey: ['flags'], queryFn: listFlags, enabled: serverReady });
@@ -150,7 +156,7 @@ function DashboardPage({ serverReady }: DashboardPageProps) {
                     </p>
                 </div>
             ) : (
-                <FlagTable flags={flags.data} environments={environments} />
+                <FlagTable flags={flags.data} environments={environments} onOpenFlag={onOpenFlag} />
             )}
         </main>
     );
