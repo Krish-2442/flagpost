@@ -15,7 +15,7 @@ interface Workspace {
 
 let ipCounter = 0;
 
-// trust proxy = 1, so a fresh forwarded IP keeps setup out of the shared register bucket.
+// A single forwarded entry is read as the client IP, so a fresh forwarded IP keeps setup out of the shared register bucket.
 async function setupWorkspace(email = 'owner@acme.test'): Promise<Workspace> {
     ipCounter += 1;
     const registered = await request(app)

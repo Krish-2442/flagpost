@@ -13,7 +13,7 @@ const owner = { workspaceName: 'Acme', email: 'Owner@Acme.test', password: 'corr
 
 let ipCounter = 0;
 
-// trust proxy = 1, so a fresh forwarded IP keeps helper calls out of the shared register bucket.
+// A single forwarded entry is read as the client IP, so a fresh forwarded IP keeps helper calls out of the shared register bucket.
 async function registerOwner(): Promise<{ token: string; workspaceId: string }> {
     ipCounter += 1;
     const res = await request(app)

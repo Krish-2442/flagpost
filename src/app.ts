@@ -19,8 +19,8 @@ import { sdkRouter } from './modules/sdk/sdk.routes.js';
 export function createApp(): Express {
     const app = express();
 
-    // Render sits behind one proxy hop; rate limiting needs the real client IP.
-    app.set('trust proxy', 1);
+    // Render has three proxy hops; a lower count keys rate limits on an internal proxy address.
+    app.set('trust proxy', 3);
     // ETags are set manually from config_version, never from hashed bodies.
     app.set('etag', false);
 

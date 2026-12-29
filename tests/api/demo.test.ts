@@ -9,7 +9,7 @@ import { disconnectDatabase, resetDatabase } from '../helpers/test-db.js';
 const app = createApp();
 const HOUR_MS = 60 * 60 * 1000;
 
-// trust proxy = 1, so each test gets its own rate-limit bucket via a distinct forwarded IP.
+// A single forwarded entry is read as the client IP, so each test gets its own rate-limit bucket via a distinct forwarded IP.
 function postDemo(ip: string) {
     return request(app).post('/api/demo').set('X-Forwarded-For', ip);
 }
@@ -45,6 +45,17 @@ afterAll(async () => {
 });
 
 describe('POST /api/demo', () => {
+    it('limits by the visitor IP behind three proxy hops, ignoring spoofed entries', async () => {
+        for (let i = 1; i <= 5; i += 1) {
+            const res = await postDemo(`192.0.2.${i}, 203.0.113.50, 172.70.0.${i}, 10.0.0.${i}`);
+            expect(res.status).toBe(201);
+        }
+
+        const blocked = await postDemo('192.0.2.99, 203.0.113.50, 172.70.0.99, 10.0.0.99');
+
+        expect(blocked.status).toBe(429);
+    });
+
     it('creates a sandbox with a working token and a stored CLIENT key', async () => {
         const res = await postDemo('203.0.113.1');
 
