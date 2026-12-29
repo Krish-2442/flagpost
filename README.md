@@ -1,89 +1,64 @@
 # Flagpost
 
-Feature flags with deterministic percentage rollouts, live push over Server-Sent Events, a reason
-for every decision, and one-click rollback from an audit log.
+Feature flags you can check user by user: roll out by percentage, see why each user is in or out,
+and undo any change.
 
-- App: https://flagpost-pi.vercel.app
-- API: https://flagpost-api.onrender.com ([health](https://flagpost-api.onrender.com/health))
+[![Live demo](https://img.shields.io/badge/Live_demo-open-2f5bd7?style=for-the-badge)](https://flagpost-pi.vercel.app)
+[![API health](https://img.shields.io/badge/API_health-check-30363d?style=for-the-badge)](https://flagpost-api.onrender.com/health)
 
-The API runs on a free Render instance that sleeps after 15 minutes without traffic. The first visit
-after that can take up to a minute; the page shows a wake-up banner and retries on its own.
+The API runs on Render's free tier and sleeps after 15 minutes without traffic, so the first visit
+can take up to a minute. The app shows a wake-up banner and retries on its own.
 
-## Try the live demo
+`TypeScript · Node.js · Express · PostgreSQL · Prisma · React`
 
-1. Open the app and select **Try live demo**. No account is needed. Demo workspaces older than
-   24 hours are deleted when the next demo starts.
-2. Open `new-checkout`. The grid shows 400 simulated users, all off at 0%.
-3. Move **Rollout** to 25%. The grid previews the change before you save it.
-4. Select **Save changes**, then select any user to see the reason and bucket behind the result.
+![The new-checkout flag at a 25% rollout, with a grid of 400 users and the explanation for one of them](docs/images/demo-rollout.png)
 
-Worth trying next: raise the percentage again (users already on stay on), restore an older version
-from **History**, or use the **Kill switch**. To see a conflict, duplicate the tab, open the same
-flag in both, change something in each, then save both: the second save is rejected and nothing is
-overwritten.
+_A 25% rollout across 400 simulated users. Select any user to see the reason and bucket._
 
-## How it works
+![A live API test of one user, a cURL command and the flag's version history with restore buttons](docs/images/demo-history.png)
 
-```
- React SPA (Vercel)  --- REST with Bearer JWT, ETag / If-Match --->  Express API (Render)
-        ^                                                                  |
-        +---------------- SSE: "config version is now N" ------------------+---> PostgreSQL (Neon)
-                                                                           |
- Your Node service (server SDK)  --- SERVER key: full rules, SSE, poll ----+
- Your web app                    --- CLIENT key: decisions only -----------+
-```
+_A real API call for one user, and a history in which any earlier version can be restored._
 
-- **Bucketing.** `SHA-256(flagKey + ":" + userKey)`, first 32 bits modulo 10,000. A user is in the
-  rollout when the bucket is below the rollout value, so raising the percentage only adds users. The
-  same TypeScript code in `shared/` runs in the API, the browser and the SDK.
-- **Evaluation order.** Flag off, then the first matching rule, then the percentage rollout. Every
-  result is `{ enabled, reason, matchedRuleId?, bucket }`. A missing or wrongly typed attribute
-  never matches.
-- **Concurrent edits.** A write locks the config row, compares `If-Match` with the stored version and
-  returns 412 if it is stale. The config change and its audit event commit in one transaction. The
-  kill switch skips the version check, because turning a flag off should not fail.
-- **Live updates.** After a commit, the API sends the new version number to open streams. Clients
-  then refetch with `If-None-Match` and get 304 when nothing changed. A missed event is harmless
-  because each event carries the latest version, not a diff.
-- **SDK keys.** Only a prefix and a SHA-256 hash are stored, and the comparison is constant time.
-  CLIENT keys can evaluate one user at a time and never receive rules.
-- **Auth.** Passwords are hashed with scrypt. The dashboard uses a 12 hour JWT in the
-  `Authorization` header, with no cookies. Roles are ADMIN, EDITOR and VIEWER. Browser stream
-  connections use a single-use ticket that expires after 60 seconds.
+## Try it in 30 seconds
 
-## Database
+1. Open the [live demo](https://flagpost-pi.vercel.app) and select **Try live demo**. No account is
+   needed.
+2. Open `new-checkout` and move **Rollout** to 25%. The grid previews who gets it before you save.
+3. Select **Save changes**, then select any user to see why they are in or out.
+4. Break something safely: use the **Kill switch**, **Restore** a version from History, or duplicate
+   the tab and save a change in both to see the second save rejected.
 
-Seven tables: `workspaces`, `users`, `environments`, `flags`, `flag_configs`, `sdk_keys` and
-`audit_events`.
+## Engineering highlights
 
-- `flag_configs` is keyed by `(flag_id, environment_id)` and carries the `version` used for
-  `If-Match`.
-- `environments.config_version` rises with every write in that environment and is the ETag of the
-  full config, so a 304 never loads the flags. For an SDK it takes two indexed lookups, the key by
-  prefix and the version by primary key, plus a `last_used_at` write at most once a minute.
-- `audit_events` stores the `before` and `after` snapshots. History is keyset paginated on
-  `(flag_id, environment_id, id DESC)`.
-- 11 CHECK constraints are added by hand in the migration, including the rollout range, key formats,
-  lowercase email and the shape of each audit action.
+- **Targeted rules, explainable decisions.** Rules run in priority order and the first match wins.
+  Every evaluation returns the decision, the reason and the user's bucket.
+- **Deterministic percentage rollouts.** SHA-256 of `flagKey:userKey` across 10,000 buckets keeps
+  assignments stable, so raising a rollout only adds users.
+- **Conflict-safe edits and a kill switch.** Updates check `If-Match` inside a `SELECT ... FOR UPDATE`
+  transaction and return `412` on a stale edit. The kill switch skips that check and turns a flag off
+  immediately.
+- **Audit log and rollback.** Every config change stores before and after snapshots in PostgreSQL. A
+  rollback validates the old snapshot and appends a `ROLLBACK` event without rewriting history.
+- **Separate delivery for servers and browsers.** Server keys stream version updates over SSE and
+  fetch config with `ETag` / `304 Not Modified`. Browser keys evaluate one user at a time and never
+  receive targeting rules.
 
-## Stack
+PostgreSQL `CHECK` constraints also enforce data invariants at the database level.
 
-TypeScript throughout. Node 24, Express 5, PostgreSQL 17, Prisma 7, Zod, Pino, React 19, Vite,
-Tailwind CSS 4, TanStack Query, Vitest and Supertest.
+## Architecture
 
-```
-src/      API: modules (controller, service, routes, validation), middleware, lib
-shared/   hashing, bucketing and evaluation, with no dependencies
-sdk/      Node server SDK
-web/      React dashboard
-prisma/   schema and migration
-tests/    shared logic, database constraints, API, SDK, web helpers
+```mermaid
+flowchart LR
+    dashboard["Dashboard SPA"] -->|"REST"| api["Flagpost API"]
+    server["Node server SDK"] -->|"SSE and config fetch"| api
+    browser["Browser client"] -->|"evaluate one user"| api
+    api --> db[("PostgreSQL")]
 ```
 
-## Server SDK
+## Connect an app
 
-`sdk/server-sdk.ts` keeps the config in memory and evaluates locally. It listens on the stream, polls
-every 30 seconds as a fallback, and keeps the last known config if the API is unreachable.
+**Node server SDK** (server key). It evaluates locally from an in-memory copy of the config. It is
+not on npm: it lives in `sdk/` and `shared/` in this repository.
 
 ```ts
 import { FlagpostClient } from './sdk/server-sdk.js';
@@ -98,11 +73,24 @@ const useNewCheckout = client.isEnabled('new-checkout', {
     key: 'user-42',
     attributes: { email: 'sam@acme.test', plan: 'pro' },
 });
+
+client.close(); // on shutdown
+```
+
+**cURL** (client key). In the live demo, the command under **Connect your app** has your key already
+filled in.
+
+```bash
+curl 'https://flagpost-api.onrender.com/sdk/v1/evaluate' \
+  -H "Authorization: Bearer $FLAGPOST_CLIENT_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"context":{"key":"user-42","attributes":{"plan":"pro"}},"flagKeys":["new-checkout"]}'
 ```
 
 ## Run locally
 
-Needs Node 24 and Docker.
+<details>
+<summary>Run locally (Node 24 + Docker)</summary>
 
 ```bash
 npm ci
@@ -123,18 +111,4 @@ npm run typecheck
 npm run lint
 ```
 
-## Known limitations and trade-offs
-
-- **One API instance.** Open streams and stream tickets live in memory. Running more than one
-  instance would need a shared broadcast, for example PostgreSQL `LISTEN/NOTIFY`.
-- **Rate limits are in memory.** They reset on every restart or sleep. The proxy hop count is set for
-  Render, so another host needs a different `trust proxy` value.
-- **JWTs are stateless for 12 hours.** There is no server-side logout or token revocation.
-- **Registration reveals whether an email is taken.** Login does not. Hiding it at sign-up would need
-  email verification, and the free host blocks SMTP.
-- **No password reset or email invites**, for the same reason. Admins add members through
-  `POST /api/members`, which has no screen in the dashboard.
-- **Revoking a SERVER key does not close its open stream.** The stream carries only version numbers,
-  and every later config request is rejected.
-- **Send `If-Match` as `"N"`.** The hosting proxy marks the ETag weak (`W/"N"`) for clients that do
-  not accept compression, and writes reject weak tags. Build the header from the `version` field.
+</details>
