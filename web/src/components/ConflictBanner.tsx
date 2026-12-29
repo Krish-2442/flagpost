@@ -4,11 +4,12 @@ import { secondaryButtonClass } from '../lib/styles.ts';
 
 interface ConflictBannerProps {
     editing: boolean;
+    turnedOff: boolean;
     onLoadLatest: () => void;
     onKeepEdits: () => void;
 }
 
-function ConflictBanner({ editing, onLoadLatest, onKeepEdits }: ConflictBannerProps) {
+function ConflictBanner({ editing, turnedOff, onLoadLatest, onKeepEdits }: ConflictBannerProps) {
     return (
         <div role="alert" className="mt-4 rounded-lg border border-warn bg-warn-soft p-4 text-sm">
             <p className="flex items-center gap-2 font-medium">
@@ -17,6 +18,7 @@ function ConflictBanner({ editing, onLoadLatest, onKeepEdits }: ConflictBannerPr
             </p>
             <p className="mt-1">
                 Nothing was overwritten.{' '}
+                {turnedOff && <strong className="font-medium">This flag is now off. </strong>}
                 {editing
                     ? 'Load the latest version, or keep your edits and save again to replace it.'
                     : 'Load the latest version, then restore again if you still need to.'}

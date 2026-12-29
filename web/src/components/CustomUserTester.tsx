@@ -56,13 +56,25 @@ function CustomUserTester({
     });
     const error = evaluate.error ?? createKey.error;
 
+    function clearErrors() {
+        setAttributesInvalid(false);
+        if (evaluate.isError) {
+            evaluate.reset();
+        }
+        if (createKey.isError) {
+            createKey.reset();
+        }
+    }
+
     function handleSubmit(event: FormEvent) {
         event.preventDefault();
+        clearErrors();
         const attributes = parseAttributes(attributesText);
-        setAttributesInvalid(attributes === null);
-        if (attributes) {
-            evaluate.mutate({ key: userKey.trim(), attributes });
+        if (!attributes) {
+            setAttributesInvalid(true);
+            return;
         }
+        evaluate.mutate({ key: userKey.trim(), attributes });
     }
 
     return (
@@ -79,7 +91,10 @@ function CustomUserTester({
                         <input
                             required
                             value={userKey}
-                            onChange={(event) => setUserKey(event.target.value)}
+                            onChange={(event) => {
+                                setUserKey(event.target.value);
+                                clearErrors();
+                            }}
                             className={`${inputClass} mt-1 block w-full font-mono font-normal`}
                         />
                     </label>
@@ -91,7 +106,10 @@ function CustomUserTester({
                             value={attributesText}
                             aria-invalid={attributesInvalid}
                             aria-describedby={attributesInvalid ? 'attributes-error' : undefined}
-                            onChange={(event) => setAttributesText(event.target.value)}
+                            onChange={(event) => {
+                                setAttributesText(event.target.value);
+                                clearErrors();
+                            }}
                             className={`${inputClass} mt-1 block w-full font-mono font-normal ${attributesInvalid ? 'border-danger-text' : ''}`}
                         />
                     </label>
@@ -108,7 +126,10 @@ function CustomUserTester({
                             autoComplete="off"
                             placeholder="fp_cli_..."
                             value={clientKey}
-                            onChange={(event) => setClientKey(event.target.value)}
+                            onChange={(event) => {
+                                setClientKey(event.target.value);
+                                clearErrors();
+                            }}
                             className={`${inputClass} mt-1 block w-full font-mono font-normal`}
                         />
                     </label>

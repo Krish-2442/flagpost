@@ -30,6 +30,13 @@ function CreateFlagForm({ onClose }: CreateFlagFormProps) {
         },
     });
 
+    function clearErrors() {
+        setKeyError(null);
+        if (mutation.isError) {
+            mutation.reset();
+        }
+    }
+
     function handleSubmit(event: SyntheticEvent) {
         event.preventDefault();
         if (!FLAG_KEY_PATTERN.test(key)) {
@@ -54,7 +61,7 @@ function CreateFlagForm({ onClose }: CreateFlagFormProps) {
                     value={key}
                     onChange={(event) => {
                         setKey(event.target.value);
-                        setKeyError(null);
+                        clearErrors();
                     }}
                     maxLength={64}
                     placeholder="new-checkout"
@@ -67,7 +74,10 @@ function CreateFlagForm({ onClose }: CreateFlagFormProps) {
                 <TextField
                     label="Description (optional)"
                     value={description}
-                    onChange={(event) => setDescription(event.target.value)}
+                    onChange={(event) => {
+                        setDescription(event.target.value);
+                        clearErrors();
+                    }}
                     maxLength={280}
                     placeholder="What does this flag control?"
                     autoComplete="off"

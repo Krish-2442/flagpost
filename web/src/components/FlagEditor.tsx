@@ -40,6 +40,8 @@ function FlagEditor({ flagKey, environment, role, onEditingChange }: FlagEditorP
     const stream = useEnvironmentStream(environment.id);
     const { query, save, kill, rollback } = useFlagConfig(flagKey, environment.id);
     const [edit, setEdit] = useState<Edit | null>(null);
+    // Whether the flag was on when this edit or restore started, so a conflict can report a kill.
+    const [startedOn, setStartedOn] = useState(false);
 
     const liveSnapshot = query.data;
     const previewSnapshot = useMemo(
@@ -80,6 +82,9 @@ function FlagEditor({ flagKey, environment, role, onEditingChange }: FlagEditorP
     }
 
     function updateSnapshot(changes: Partial<FlagSnapshot>) {
+        if (!edit) {
+            setStartedOn(config.enabled);
+        }
         changeEdit({
             snapshot: { ...shown, ...changes },
             baseVersion: edit?.baseVersion ?? config.version,
@@ -104,6 +109,7 @@ function FlagEditor({ flagKey, environment, role, onEditingChange }: FlagEditorP
 
     function handleRestore(auditEventId: string) {
         clearErrors();
+        setStartedOn(config.enabled);
         rollback.mutate({ auditEventId, version: config.version });
     }
 
@@ -113,6 +119,7 @@ function FlagEditor({ flagKey, environment, role, onEditingChange }: FlagEditorP
             return;
         }
         clearErrors();
+        setStartedOn(latest.data.enabled);
         changeEdit(keepEdits && edit ? { ...edit, baseVersion: latest.data.version } : null);
     }
 
@@ -132,6 +139,7 @@ function FlagEditor({ flagKey, environment, role, onEditingChange }: FlagEditorP
             {conflict && (
                 <ConflictBanner
                     editing={edit !== null}
+                    turnedOff={startedOn && !config.enabled}
                     onLoadLatest={() => void resolveConflict(false)}
                     onKeepEdits={() => void resolveConflict(true)}
                 />
