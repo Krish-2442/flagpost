@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import { createSdkKey, evaluateWithClientKey } from '../api/client.ts';
 import type { AttributeValue, FlagSnapshot, UserContext } from '../../../shared/flag-types.ts';
 import { inputClass, primaryButtonClass, secondaryButtonClass } from '../lib/styles.ts';
+import ConnectSnippet from './ConnectSnippet.tsx';
 import ExplainPanel from './ExplainPanel.tsx';
 
 interface CustomUserTesterProps {
@@ -55,6 +56,10 @@ function CustomUserTester({
         },
     });
     const error = evaluate.error ?? createKey.error;
+    const snippetUser = {
+        key: userKey.trim() || 'priya',
+        attributes: parseAttributes(attributesText) ?? {},
+    };
 
     function clearErrors() {
         setAttributesInvalid(false);
@@ -81,8 +86,8 @@ function CustomUserTester({
         <section className="mt-8">
             <h2 className="text-lg font-semibold tracking-tight">Test a user</h2>
             <p className="mt-1 text-sm text-text-secondary">
-                Asks the server the way a browser app would, with a client key. It uses the saved
-                config and never returns the rules.
+                Sends a real <code className="font-mono">POST /sdk/v1/evaluate</code> with a browser
+                client key: you get decisions for the saved config, never the rules.
             </p>
             <div className="mt-3 grid gap-6 rounded-lg border border-border bg-surface p-4 lg:grid-cols-2">
                 <form onSubmit={handleSubmit} className="space-y-4 text-sm">
@@ -170,6 +175,7 @@ function CustomUserTester({
                     )}
                 </div>
             </div>
+            <ConnectSnippet flagKey={flagKey} user={snippetUser} clientKey={clientKey.trim()} />
         </section>
     );
 }

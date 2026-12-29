@@ -41,6 +41,10 @@ function LiveStrip({ status, cached, checking, onCheck }: LiveStripProps) {
             >
                 Check now
             </button>
+            <p className="w-full text-xs text-muted">
+                Config version covers this environment and drives live updates and 304 caching. Each
+                flag also has its own version, which protects saves with If-Match.
+            </p>
         </div>
     );
 }

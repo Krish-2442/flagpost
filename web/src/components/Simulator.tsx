@@ -39,8 +39,8 @@ function Simulator({ flagKey, snapshot, editing }: SimulatorProps) {
                 </p>
             </div>
             <p className="mt-1 text-xs text-muted">
-                {editing ? 'Preview of your unsaved edits.' : 'Based on the live config.'} Select a
-                user to see why.
+                {editing ? 'Previewing unsaved edits' : 'Previews edits before you save'}, run in
+                your browser with the server&apos;s rule engine. Select a user to see why.
             </p>
             <div className="mt-3">
                 <UserGrid

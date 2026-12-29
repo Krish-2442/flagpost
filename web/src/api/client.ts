@@ -1,6 +1,6 @@
 import type { Evaluation, FlagSnapshot, UserContext } from '../../../shared/flag-types.ts';
 
-const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:4001';
+export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:4001';
 const SESSION_KEY = 'fp:session';
 
 export const SESSION_EXPIRED_EVENT = 'fp:session-expired';
