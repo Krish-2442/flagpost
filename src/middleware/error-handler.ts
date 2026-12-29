@@ -24,6 +24,16 @@ function getClientErrorStatus(err: unknown): number | null {
     return err.status >= 400 && err.status < 500 ? err.status : null;
 }
 
+function describeFirstIssue(err: ZodError): string {
+    const issue = err.issues[0];
+    if (!issue) {
+        return 'Invalid request';
+    }
+
+    const field = issue.path.join('.');
+    return field ? `${field}: ${issue.message}` : issue.message;
+}
+
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
     next(new AppError(404, 'NOT_FOUND', `Route ${req.method} ${req.path} not found`));
 }
@@ -46,7 +56,11 @@ export function errorHandler(
 
     if (err instanceof ZodError) {
         const body: ErrorBody = {
-            error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: err.issues },
+            error: {
+                code: 'VALIDATION_ERROR',
+                message: describeFirstIssue(err),
+                details: err.issues,
+            },
         };
         res.status(400).json(body);
         return;

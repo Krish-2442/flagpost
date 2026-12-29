@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
+import { safeText } from '../../lib/safe-text.js';
+
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 const newPassword = z.string().min(8).max(128);
 
 export const registerSchema = z.object({
-    workspaceName: z.string().trim().min(1).max(80),
+    workspaceName: safeText.trim().min(1).max(80),
     email,
     password: newPassword,
 });

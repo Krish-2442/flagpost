@@ -5,7 +5,13 @@ import { closeAll } from './lib/sse-hub.js';
 
 const app = createApp();
 
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, (err?: Error) => {
+    // Express 5 also calls this when the port cannot be opened.
+    if (err) {
+        logger.error({ err, port: env.PORT }, 'Flagpost API could not start');
+        process.exit(1);
+    }
+
     logger.info({ port: env.PORT, env: env.NODE_ENV }, 'Flagpost API listening');
 });
 

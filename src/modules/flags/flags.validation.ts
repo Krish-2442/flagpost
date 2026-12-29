@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { safeText } from '../../lib/safe-text.js';
+
 const MAX_RULES = 20;
 const MAX_CONDITIONS = 5;
 const MAX_VALUES = 50;
@@ -17,7 +19,7 @@ const attribute = z
     .min(1)
     .max(64)
     .regex(/^[A-Za-z_][A-Za-z0-9_.-]*$/, 'Invalid attribute name');
-const stringValue = z.string().min(1).max(256);
+const stringValue = safeText.min(1).max(256);
 const stringList = z.array(stringValue).min(1).max(MAX_VALUES);
 
 const conditionSchema = z.discriminatedUnion('op', [
@@ -29,7 +31,7 @@ const conditionSchema = z.discriminatedUnion('op', [
 
 const ruleSchema = z.strictObject({
     id: z.string().regex(/^r_[a-z0-9]{6,16}$/, 'Rule id must look like r_abc123'),
-    description: z.string().trim().max(140).optional(),
+    description: safeText.trim().max(140).optional(),
     conditions: z.array(conditionSchema).min(1).max(MAX_CONDITIONS),
     serve: z.boolean(),
 });
@@ -47,7 +49,7 @@ export const snapshotSchema = z.strictObject({
 
 export const createFlagSchema = z.object({
     key: flagKeySchema,
-    description: z.string().trim().max(280).default(''),
+    description: safeText.trim().max(280).default(''),
 });
 
 export const configParamsSchema = z.object({
