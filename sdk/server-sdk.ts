@@ -121,6 +121,7 @@ export class FlagpostClient {
 
             const delay = Math.min(this.minBackoffMs * 2 ** this.failures, this.maxBackoffMs);
             this.failures += 1;
+            // Only close() rejects this sleep, and the loop condition then stops the loop.
             await sleep(delay, undefined, { signal: this.abort.signal }).catch(() => undefined);
         }
     }
@@ -152,6 +153,7 @@ export class FlagpostClient {
                 chunk = await reader.read();
             }
         } finally {
+            // The stream is already done or broken, and runStream reconnects either way.
             await reader.cancel().catch(() => undefined);
         }
     }

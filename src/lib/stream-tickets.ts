@@ -25,7 +25,7 @@ export function issueStreamTicket(userId: string, environmentId: string): string
 
 export function consumeStreamTicket(ticket: string): StreamTicket | null {
     const entry = tickets.get(ticket);
-    // Deleted before any check, so a ticket leaked through a URL or log can never be replayed.
+    // Deleted before any check, so a used ticket found later in a URL or log cannot be replayed.
     tickets.delete(ticket);
 
     if (!entry || entry.expiresAt <= Date.now()) {

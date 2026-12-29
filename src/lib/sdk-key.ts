@@ -37,7 +37,7 @@ export function parseSdkKey(plaintext: string): ParsedSdkKey | null {
     return { kind: match[1] === 'srv' ? 'SERVER' : 'CLIENT', prefix: match[2] };
 }
 
-// Compares raw 32-byte digests in constant time so response timing never leaks a matching prefix.
+// Compares raw digests in constant time, so timing does not show how much of a hash matched.
 export function sdkKeyMatches(plaintext: string, storedHash: string): boolean {
     const actual = Buffer.from(hashSdkKey(plaintext), 'hex');
     const expected = Buffer.from(storedHash, 'hex');

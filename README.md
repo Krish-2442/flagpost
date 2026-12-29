@@ -11,8 +11,8 @@ after that can take up to a minute; the page shows a wake-up banner and retries 
 
 ## Try the live demo
 
-1. Open the app and select **Try live demo**. No account is needed; the workspace is deleted after
-   24 hours.
+1. Open the app and select **Try live demo**. No account is needed. Demo workspaces older than
+   24 hours are deleted when the next demo starts.
 2. Open `new-checkout`. The grid shows 400 simulated users, all off at 0%.
 3. Move **Rollout** to 25%. The grid previews the change before you save it.
 4. Select **Save changes**, then select any user to see the reason and bucket behind the result.
@@ -59,7 +59,8 @@ Seven tables: `workspaces`, `users`, `environments`, `flags`, `flag_configs`, `s
 - `flag_configs` is keyed by `(flag_id, environment_id)` and carries the `version` used for
   `If-Match`.
 - `environments.config_version` rises with every write in that environment and is the ETag of the
-  full config, so a 304 costs one primary key lookup.
+  full config, so a 304 never loads the flags. For an SDK it takes two indexed lookups, the key by
+  prefix and the version by primary key, plus a `last_used_at` write at most once a minute.
 - `audit_events` stores the `before` and `after` snapshots. History is keyset paginated on
   `(flag_id, environment_id, id DESC)`.
 - 11 CHECK constraints are added by hand in the migration, including the rollout range, key formats,
@@ -76,7 +77,7 @@ shared/   hashing, bucketing and evaluation, with no dependencies
 sdk/      Node server SDK
 web/      React dashboard
 prisma/   schema and migration
-tests/    shared logic, database constraints, API, SDK
+tests/    shared logic, database constraints, API, SDK, web helpers
 ```
 
 ## Server SDK

@@ -9,7 +9,8 @@ function readAttribute(context: UserContext, attribute: string): unknown {
     return context.attributes?.[attribute];
 }
 
-// Type mismatches and missing attributes never match, so a bad context fails closed.
+// A missing or wrongly typed attribute never matches, so the next rule or the rollout decides.
+// A block rule therefore does not stop a user whose attribute is missing.
 function conditionMatches(condition: Condition, context: UserContext): boolean {
     const value = readAttribute(context, condition.attribute);
 

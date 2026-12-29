@@ -178,7 +178,7 @@ async function applyConfigChange(
             throw new AppError(404, 'CONFIG_NOT_FOUND', 'Flag config not found');
         }
 
-        // Kill skips the version check on purpose: turning a flag off is always safe.
+        // Kill skips the version check so an emergency off cannot fail on a stale version.
         if (change.action !== 'KILL' && change.expectedVersion !== current.version) {
             throw new AppError(412, 'VERSION_CONFLICT', 'Config was changed by someone else', {
                 currentVersion: current.version,
