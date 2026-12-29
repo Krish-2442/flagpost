@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { LogOut } from 'lucide-react';
+import { CircleHelp, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { getSession, SESSION_EXPIRED_EVENT, setSession } from './api/client.ts';
 import type { Session } from './api/client.ts';
+import QuickstartGuide from './components/QuickstartGuide.tsx';
 import ThemeToggle from './components/ThemeToggle.tsx';
 import WakeBanner from './components/WakeBanner.tsx';
+import { useGuide } from './hooks/useGuide.ts';
 import { useServerWake } from './hooks/useServerWake.ts';
 import DashboardPage from './pages/DashboardPage.tsx';
 import FlagPage from './pages/FlagPage.tsx';
@@ -28,6 +30,7 @@ function openFlagList() {
 function App() {
     const queryClient = useQueryClient();
     const server = useServerWake();
+    const guide = useGuide();
     const [signedIn, setSignedIn] = useState(() => getSession() !== null);
     const [sessionExpired, setSessionExpired] = useState(false);
     const [selectedFlagKey, setSelectedFlagKey] = useState(readFlagKeyFromHash);
@@ -60,6 +63,7 @@ function App() {
         setSession(session);
         setSessionExpired(false);
         setSignedIn(true);
+        guide.openForDemo(session);
     }
 
     function handleSignOut() {
@@ -77,6 +81,16 @@ function App() {
                 <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
                     <span className="font-semibold tracking-tight">Flagpost</span>
                     <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            aria-expanded={guide.open}
+                            aria-controls={guide.open ? 'quickstart-guide' : undefined}
+                            onClick={guide.toggle}
+                            className="flex items-center gap-1.5 text-sm text-text-secondary hover:text-text"
+                        >
+                            <CircleHelp aria-hidden="true" className="size-4" />
+                            Guide
+                        </button>
                         <ThemeToggle />
                         {signedIn && (
                             <button
@@ -91,6 +105,7 @@ function App() {
                     </div>
                 </div>
             </header>
+            {guide.open && <QuickstartGuide onClose={guide.close} />}
             {!signedIn && (
                 <LoginPage
                     serverReady={serverReady}
