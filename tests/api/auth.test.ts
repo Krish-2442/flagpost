@@ -1,13 +1,15 @@
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app.js';
 import { prisma } from '../../src/lib/prisma-client.js';
 import { hashPassword, verifyPassword } from '../../src/lib/password.js';
 import { signToken } from '../../src/lib/jwt.js';
+import type { AuthContext } from '../../src/lib/jwt.js';
 import { disconnectDatabase, resetDatabase } from '../helpers/test-db.js';
 
 const app = createApp();
+const HOUR_MS = 60 * 60 * 1000;
 
 const owner = { workspaceName: 'Acme', email: 'Owner@Acme.test', password: 'correct-horse-1' };
 
@@ -38,8 +40,19 @@ async function addMember(adminToken: string, email: string, role: string): Promi
     return login.body.token;
 }
 
+async function signTokenHoursAgo(auth: AuthContext, hours: number): Promise<string> {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - hours * HOUR_MS });
+    const token = await signToken(auth);
+    vi.useRealTimers();
+    return token;
+}
+
 beforeEach(async () => {
     await resetDatabase();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
 });
 
 afterAll(async () => {
@@ -91,6 +104,17 @@ describe('POST /api/auth/register', () => {
 
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION_ERROR');
+        expect(res.body.error.message).toMatch(/^password: /);
+    });
+
+    it('rejects a NUL character in the workspace name with 400', async () => {
+        const res = await request(app)
+            .post('/api/auth/register')
+            .send({ ...owner, workspaceName: 'Ac\0me' });
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.message).toBe('workspaceName: Must not contain NUL characters');
+        expect(await prisma.workspace.count()).toBe(0);
     });
 
     it('returns 429 after 10 attempts from the same IP in 15 minutes', async () => {
@@ -151,6 +175,32 @@ describe('POST /api/auth/login', () => {
         expect(unknownEmail.status).toBe(401);
         expect(wrongPassword.body).toEqual(unknownEmail.body);
     });
+
+    it('returns 429 after 10 attempts from one IP, even with the right password', async () => {
+        await registerOwner();
+        const right = { email: 'owner@acme.test', password: owner.password };
+
+        for (let i = 0; i < 10; i++) {
+            const res = await request(app)
+                .post('/api/auth/login')
+                .set('X-Forwarded-For', '203.0.113.20')
+                .send({ ...right, password: 'not-the-password' });
+            expect(res.status).toBe(401);
+        }
+
+        const limited = await request(app)
+            .post('/api/auth/login')
+            .set('X-Forwarded-For', '203.0.113.20')
+            .send(right);
+        const otherIp = await request(app)
+            .post('/api/auth/login')
+            .set('X-Forwarded-For', '203.0.113.21')
+            .send(right);
+
+        expect(limited.status).toBe(429);
+        expect(limited.body.error.code).toBe('RATE_LIMITED');
+        expect(otherIp.status).toBe(200);
+    });
 });
 
 describe('GET /api/auth/me', () => {
@@ -166,6 +216,25 @@ describe('GET /api/auth/me', () => {
         expect(missing.status).toBe(401);
         expect(malformed.status).toBe(401);
         expect(forged.status).toBe(401);
+    });
+
+    it('accepts a token until 12 hours after sign-in and rejects it afterwards', async () => {
+        const { workspaceId } = await registerOwner();
+        const user = await prisma.user.findFirstOrThrow({ where: { workspaceId } });
+        const auth: AuthContext = { userId: user.id, workspaceId, role: 'ADMIN' };
+        const recent = await signTokenHoursAgo(auth, 11);
+        const expired = await signTokenHoursAgo(auth, 13);
+
+        const accepted = await request(app)
+            .get('/api/auth/me')
+            .set('Authorization', `Bearer ${recent}`);
+        const rejected = await request(app)
+            .get('/api/auth/me')
+            .set('Authorization', `Bearer ${expired}`);
+
+        expect(accepted.status).toBe(200);
+        expect(rejected.status).toBe(401);
+        expect(rejected.body.error.code).toBe('UNAUTHORIZED');
     });
 
     it('rejects a valid token whose user was deleted', async () => {

@@ -2,10 +2,23 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { BUCKET_COUNT, bucketOf } from '../../shared/bucketing.js';
+import { evaluateFlag } from '../../shared/evaluate.js';
 
 function referenceBucket(flagKey: string, userKey: string): number {
     const digest = createHash('sha256').update(`${flagKey}:${userKey}`, 'utf8').digest();
     return digest.readUInt32BE(0) % BUCKET_COUNT;
+}
+
+function usersInRollout(rolloutBps: number): Set<string> {
+    const flag = { enabled: true, rolloutBps, rules: [] };
+    const users = new Set<string>();
+    for (let i = 0; i < 20_000; i++) {
+        const key = `user-${i}`;
+        if (evaluateFlag(flag, 'search-v2', { key }).enabled) {
+            users.add(key);
+        }
+    }
+    return users;
 }
 
 describe('bucketOf', () => {
@@ -41,16 +54,13 @@ describe('bucketOf', () => {
     });
 
     it('only adds users when the rollout grows from 10% to 50%', () => {
-        let atTen = 0;
-        for (let i = 0; i < 20_000; i++) {
-            const bucket = bucketOf('search-v2', `user-${i}`);
-            if (bucket < 1000) {
-                atTen++;
-                expect(bucket < 5000).toBe(true);
-            }
-        }
+        const atTen = usersInRollout(1000);
+        const atFifty = usersInRollout(5000);
+        const dropped = [...atTen].filter((key) => !atFifty.has(key));
 
-        expect(atTen).toBeGreaterThan(0);
+        expect(dropped).toEqual([]);
+        expect(atTen.size / 20_000).toBeCloseTo(0.1, 1);
+        expect(atFifty.size / 20_000).toBeCloseTo(0.5, 1);
     });
 
     it('salts by flag key so two 50% rollouts overlap on about 25% of users', () => {

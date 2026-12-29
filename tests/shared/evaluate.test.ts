@@ -183,6 +183,20 @@ describe('evaluateFlag rules', () => {
         }
     });
 
+    it('does not block a user whose attribute is missing, so the rollout still decides', () => {
+        const everyone = snapshot({ rolloutBps: 10_000, rules: [blockIndiaRule] });
+        const nobody = snapshot({ rolloutBps: 0, rules: [blockIndiaRule] });
+
+        expect(evaluateFlag(everyone, FLAG, { key: 'user-1' })).toMatchObject({
+            enabled: true,
+            reason: 'ROLLOUT_IN',
+        });
+        expect(evaluateFlag(nobody, FLAG, { key: 'user-1' })).toMatchObject({
+            enabled: false,
+            reason: 'ROLLOUT_OUT',
+        });
+    });
+
     it('evaluates notIn and gte against present attributes', () => {
         const notUs: Rule = {
             id: 'r_notus1',

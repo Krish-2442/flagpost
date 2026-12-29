@@ -212,6 +212,15 @@ describe('cascades', () => {
                 after: { enabled: false, rolloutBps: 0, rules: [] },
             },
         });
+        await prisma.sdkKey.create({
+            data: {
+                environmentId: fx.environmentId,
+                kind: 'SERVER',
+                name: 'Backend',
+                prefix: 'abcd1234',
+                keyHash: 'a'.repeat(64),
+            },
+        });
 
         await prisma.workspace.delete({ where: { id: fx.workspaceId } });
 
@@ -221,8 +230,9 @@ describe('cascades', () => {
             prisma.flag.count(),
             prisma.flagConfig.count(),
             prisma.auditEvent.count(),
+            prisma.sdkKey.count(),
         ]);
-        expect(counts).toEqual([0, 0, 0, 0, 0]);
+        expect(counts).toEqual([0, 0, 0, 0, 0, 0]);
     });
 
     it('keeps flag history when the acting user is deleted', async () => {
@@ -230,9 +240,24 @@ describe('cascades', () => {
         await prisma.flagConfig.create({
             data: { flagId: fx.flagId, environmentId: fx.environmentId, updatedById: fx.userId },
         });
+        const after = { enabled: false, rolloutBps: 0, rules: [] };
+        const event = await prisma.auditEvent.create({
+            data: {
+                workspaceId: fx.workspaceId,
+                flagId: fx.flagId,
+                environmentId: fx.environmentId,
+                actorId: fx.userId,
+                action: 'CREATE',
+                toVersion: 1,
+                after,
+            },
+        });
 
         await prisma.user.delete({ where: { id: fx.userId } });
 
+        const history = await prisma.auditEvent.findMany();
+        expect(history).toHaveLength(1);
+        expect(history[0]).toMatchObject({ id: event.id, actorId: null, toVersion: 1, after });
         const config = await prisma.flagConfig.findFirstOrThrow();
         expect(config.updatedById).toBeNull();
     });

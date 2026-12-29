@@ -163,6 +163,21 @@ describe('PUT config with If-Match', () => {
         expect(res.status).toBe(428);
     });
 
+    it.each(['W/"1"', '1', '*'])(
+        'rejects If-Match %s, which is not a strong version',
+        async (tag) => {
+            const res = await request(app)
+                .put(`/api/flags/checkout/envs/${ws.devEnvId}`)
+                .set('Authorization', `Bearer ${ws.token}`)
+                .set('If-Match', tag)
+                .send(halfRollout);
+
+            expect(res.status).toBe(428);
+            expect(res.body.error.code).toBe('PRECONDITION_REQUIRED');
+            expect((await configRow('checkout', ws.devEnvId)).version).toBe(1);
+        },
+    );
+
     it('returns 412 on a stale version and leaves the row untouched', async () => {
         expect((await client.put('checkout', ws.devEnvId, 1, halfRollout)).status).toBe(200);
 
@@ -203,6 +218,50 @@ describe('PUT config with If-Match', () => {
             (await client.put('checkout', ws.devEnvId, 1, { ...halfRollout, rolloutBps: 10001 }))
                 .status,
         ).toBe(400);
+        expect((await configRow('checkout', ws.devEnvId)).version).toBe(1);
+    });
+});
+
+describe('validation errors', () => {
+    it('names the field and the problem of the first issue', async () => {
+        const badAttribute = {
+            ...withRule,
+            rules: [
+                {
+                    ...withRule.rules[0],
+                    conditions: [{ attribute: 'user country', op: 'in', values: ['IN'] }],
+                },
+            ],
+        };
+
+        const res = await client.put('checkout', ws.devEnvId, 1, badAttribute);
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+        expect(res.body.error.message).toBe(
+            'rules.0.conditions.0.attribute: Invalid attribute name',
+        );
+    });
+
+    it('rejects NUL characters with 400 in descriptions and rule values', async () => {
+        const created = await request(app)
+            .post('/api/flags')
+            .set('Authorization', `Bearer ${ws.token}`)
+            .send({ key: 'nul-flag', description: 'a\0b' });
+        const saved = await client.put('checkout', ws.devEnvId, 1, {
+            ...withRule,
+            rules: [
+                {
+                    ...withRule.rules[0],
+                    conditions: [{ attribute: 'country', op: 'in', values: ['I\0N'] }],
+                },
+            ],
+        });
+
+        expect(created.status).toBe(400);
+        expect(created.body.error.message).toBe('description: Must not contain NUL characters');
+        expect(saved.status).toBe(400);
+        expect(await prisma.flag.count()).toBe(1);
         expect((await configRow('checkout', ws.devEnvId)).version).toBe(1);
     });
 });
@@ -333,15 +392,29 @@ describe('audit history', () => {
         expect(second.body.events[4]).toMatchObject({ action: 'CREATE', toVersion: 1 });
         expect(second.body.nextCursor).toBeNull();
     });
-
-    it('hides flags of other workspaces', async () => {
-        const res = await client.get('missing-flag', ws.devEnvId);
-        expect(res.status).toBe(404);
-        expect(res.body.error.code).toBe('FLAG_NOT_FOUND');
-    });
 });
 
 describe('flag access', () => {
+    it('hides flags of other workspaces from the list, reads and history', async () => {
+        const other = await setupWorkspace('owner@other.test');
+        expect((await api(other.token).createFlag('other-flag')).status).toBe(201);
+
+        const list = await request(app)
+            .get('/api/flags')
+            .set('Authorization', `Bearer ${ws.token}`);
+        expect(list.body.flags.map((flag: { key: string }) => flag.key)).toEqual(['checkout']);
+
+        const attempts = [
+            await client.get('other-flag', ws.devEnvId),
+            await client.get('other-flag', other.devEnvId),
+            await client.audit('other-flag', other.devEnvId),
+        ];
+        for (const res of attempts) {
+            expect(res.status).toBe(404);
+            expect(res.body.error.code).toBe('FLAG_NOT_FOUND');
+        }
+    });
+
     it('lets a VIEWER read a flag but blocks every flag write with 403', async () => {
         const member = { email: 'viewer@acme.test', password: 'member-pass-1' };
         const added = await request(app)

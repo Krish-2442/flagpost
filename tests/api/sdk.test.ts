@@ -146,6 +146,62 @@ describe('SDK key management', () => {
             .set('Authorization', `Bearer ${other.token}`);
         expect(crossList.status).toBe(404);
     });
+
+    it.each(['VIEWER', 'EDITOR'])('blocks a %s from creating or revoking keys', async (role) => {
+        const ws = await setupWorkspace();
+        const plaintext = await createKey(ws, 'SERVER');
+        const key = await prisma.sdkKey.findFirstOrThrow({ where: { environmentId: ws.devEnvId } });
+        const member = { email: 'member@acme.test', password: 'correct-horse-2' };
+        await request(app)
+            .post('/api/members')
+            .set('Authorization', `Bearer ${ws.token}`)
+            .send({ ...member, role });
+        const login = await request(app).post('/api/auth/login').send(member);
+        expect(login.status).toBe(200);
+        const auth = `Bearer ${login.body.token}`;
+
+        const create = await request(app)
+            .post(`/api/environments/${ws.devEnvId}/sdk-keys`)
+            .set('Authorization', auth)
+            .send({ kind: 'CLIENT', name: 'Sneaky' });
+        const revoke = await request(app)
+            .delete(`/api/sdk-keys/${key.id}`)
+            .set('Authorization', auth);
+
+        expect(create.status).toBe(403);
+        expect(revoke.status).toBe(403);
+        expect(await prisma.sdkKey.count()).toBe(1);
+        expect((await sdkConfig(plaintext)).status).toBe(200);
+    });
+
+    it('does not let another workspace revoke a key', async () => {
+        const owner = await setupWorkspace();
+        const other = await setupWorkspace('other@corp.test');
+        const plaintext = await createKey(owner, 'SERVER');
+        const key = await prisma.sdkKey.findFirstOrThrow({
+            where: { environmentId: owner.devEnvId },
+        });
+
+        const revoke = await request(app)
+            .delete(`/api/sdk-keys/${key.id}`)
+            .set('Authorization', `Bearer ${other.token}`);
+
+        expect(revoke.status).toBe(404);
+        expect(revoke.body.error.code).toBe('SDK_KEY_NOT_FOUND');
+        expect((await sdkConfig(plaintext)).status).toBe(200);
+    });
+
+    it('rejects a NUL character in the key name with 400', async () => {
+        const ws = await setupWorkspace();
+
+        const res = await request(app)
+            .post(`/api/environments/${ws.devEnvId}/sdk-keys`)
+            .set('Authorization', `Bearer ${ws.token}`)
+            .send({ kind: 'SERVER', name: 'a\0b' });
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.message).toBe('name: Must not contain NUL characters');
+    });
 });
 
 describe('GET /sdk/v1/config', () => {
