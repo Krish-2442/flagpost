@@ -11,20 +11,44 @@ import DashboardPage from './pages/DashboardPage.tsx';
 import FlagPage from './pages/FlagPage.tsx';
 import LoginPage from './pages/LoginPage.tsx';
 
+const FLAG_HASH_PATTERN = /^#\/flags\/([a-z0-9-]+)$/;
+
+function readFlagKeyFromHash(): string | null {
+    return window.location.hash.match(FLAG_HASH_PATTERN)?.[1] ?? null;
+}
+
+function openFlag(flagKey: string) {
+    window.location.hash = `/flags/${flagKey}`;
+}
+
+function openFlagList() {
+    window.location.hash = '/';
+}
+
 function App() {
     const queryClient = useQueryClient();
     const server = useServerWake();
     const [signedIn, setSignedIn] = useState(() => getSession() !== null);
     const [sessionExpired, setSessionExpired] = useState(false);
-    const [selectedFlagKey, setSelectedFlagKey] = useState<string | null>(null);
+    const [selectedFlagKey, setSelectedFlagKey] = useState(readFlagKeyFromHash);
     const serverReady = server.status === 'ready';
+
+    // The open flag lives in the URL hash, so Back, Forward and Refresh keep the right page.
+    useEffect(() => {
+        function handleHashChange() {
+            setSelectedFlagKey(readFlagKeyFromHash());
+        }
+
+        window.addEventListener('hashchange', handleHashChange);
+        return () => window.removeEventListener('hashchange', handleHashChange);
+    }, []);
 
     useEffect(() => {
         function handleSessionExpired() {
             setSession(null);
             queryClient.clear();
             setSignedIn(false);
-            setSelectedFlagKey(null);
+            openFlagList();
             setSessionExpired(true);
         }
 
@@ -43,7 +67,7 @@ function App() {
         // Cached flags belong to this workspace and must not show for the next user.
         queryClient.clear();
         setSignedIn(false);
-        setSelectedFlagKey(null);
+        openFlagList();
     }
 
     return (
@@ -75,10 +99,15 @@ function App() {
                 />
             )}
             {signedIn && selectedFlagKey === null && (
-                <DashboardPage serverReady={serverReady} onOpenFlag={setSelectedFlagKey} />
+                <DashboardPage serverReady={serverReady} onOpenFlag={openFlag} />
             )}
             {signedIn && selectedFlagKey !== null && (
-                <FlagPage flagKey={selectedFlagKey} onBack={() => setSelectedFlagKey(null)} />
+                <FlagPage
+                    key={selectedFlagKey}
+                    flagKey={selectedFlagKey}
+                    serverReady={serverReady}
+                    onBack={openFlagList}
+                />
             )}
         </div>
     );

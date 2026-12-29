@@ -7,11 +7,12 @@ import FlagEditor from '../components/FlagEditor.tsx';
 
 interface FlagPageProps {
     flagKey: string;
+    serverReady: boolean;
     onBack: () => void;
 }
 
-function FlagPage({ flagKey, onBack }: FlagPageProps) {
-    const me = useQuery({ queryKey: ['me'], queryFn: getMe });
+function FlagPage({ flagKey, serverReady, onBack }: FlagPageProps) {
+    const me = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: serverReady });
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [editing, setEditing] = useState(false);
 
@@ -69,6 +70,11 @@ function FlagPage({ flagKey, onBack }: FlagPageProps) {
                         ))}
                     </div>
                 </div>
+                {me.isPending && (
+                    <p role="status" className="mt-6 text-sm text-muted">
+                        Loading flag...
+                    </p>
+                )}
                 {me.error && (
                     <p role="alert" className="mt-6 text-sm text-danger-text">
                         {me.error.message}
