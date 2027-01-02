@@ -37,8 +37,9 @@ _A real API call for one user, and a history in which any earlier version can be
 - **Conflict-safe edits and a kill switch.** Updates check `If-Match` inside a `SELECT ... FOR UPDATE`
   transaction and return `412` on a stale edit. The kill switch skips that check and turns a flag off
   immediately.
-- **Audit log and rollback.** Every config change stores before and after snapshots in PostgreSQL. A
-  rollback validates the old snapshot and appends a `ROLLBACK` event without rewriting history.
+- **Audit log and rollback.** Flag creation records the initial state in PostgreSQL. Updates, kills
+  and restores store before and after snapshots. A rollback validates the old snapshot and appends
+  a `ROLLBACK` event without rewriting history.
 - **Separate delivery for servers and browsers.** Server keys stream version updates over SSE and
   fetch config with `ETag` / `304 Not Modified`. Browser keys evaluate one user at a time and never
   receive targeting rules.
@@ -77,8 +78,8 @@ const useNewCheckout = client.isEnabled('new-checkout', {
 client.close(); // on shutdown
 ```
 
-**cURL** (client key). In the live demo, the command under **Connect your app** has your key already
-filled in.
+**cURL** (client key). In the live demo's `development` environment, the command under
+**Connect your app** has your key already filled in.
 
 ```bash
 curl 'https://flagpost-api.onrender.com/sdk/v1/evaluate' \
