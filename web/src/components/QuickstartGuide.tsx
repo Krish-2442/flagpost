@@ -1,29 +1,34 @@
 import { X } from 'lucide-react';
 
-const STEPS = [
-    {
-        title: 'What Flagpost is',
-        text: 'A live control plane for feature flags: your apps ask its API or SDK what is on, so you change features without redeploying.',
-    },
-    {
-        title: 'Preview, then save',
-        text: 'Change the rollout or rules, check who gets it in the user grid, then save to create a new version and a history entry.',
-    },
-    {
-        title: 'Test the safety rails',
-        text: 'Duplicate this tab and save in both to hit the 412 conflict guard, use Kill switch to stop a flag at once, or Restore an earlier version from History.',
-    },
-    {
-        title: 'Verify from a real client',
-        text: 'Open a flag, run the cURL command under Connect your app in a terminal, then save a change and run it again to see the new answer.',
-    },
-];
-
 interface QuickstartGuideProps {
+    isDemo: boolean;
     onClose: () => void;
 }
 
-function QuickstartGuide({ onClose }: QuickstartGuideProps) {
+function QuickstartGuide({ isDemo, onClose }: QuickstartGuideProps) {
+    const steps = [
+        {
+            title: 'What Flagpost is',
+            text: 'A live control plane for feature flags: your apps ask its API or SDK what is on, so you change features without redeploying.',
+        },
+        {
+            title: 'Preview, then save',
+            text: isDemo
+                ? 'Open new-checkout in development. Set Rollout to 25%, watch the 400-user grid update, then select Save changes.'
+                : 'Open a flag in development, adjust Rollout or rules to preview the 400-user grid, then select Save changes.',
+        },
+        {
+            title: 'Verify from a real client',
+            text: isDemo
+                ? 'Under Test a user, select Test user (or run the cURL below) for priya. Set Rollout to 100%, save, and run it again — off flips to on.'
+                : 'Open a flag, run Test user or the cURL under Connect your app, then save a change and run it again to compare the live response.',
+        },
+        {
+            title: 'Test the safety rails',
+            text: 'Duplicate this tab and edit both before saving either to trigger a 412 conflict, or try Kill switch and Restore in History.',
+        },
+    ];
+
     return (
         <aside
             id="quickstart-guide"
@@ -45,7 +50,7 @@ function QuickstartGuide({ onClose }: QuickstartGuideProps) {
                     </button>
                 </div>
                 <ol className="mt-3 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-                    {STEPS.map((step, index) => (
+                    {steps.map((step, index) => (
                         <li key={step.title} className="flex gap-3">
                             <span aria-hidden="true" className="font-mono text-muted">
                                 {index + 1}

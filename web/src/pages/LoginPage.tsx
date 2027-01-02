@@ -60,8 +60,8 @@ function LoginPage({ serverReady, sessionExpired, onSignedIn }: LoginPageProps) 
                 Feature flags you can check user by user
             </h1>
             <p className="mt-2 text-sm text-text-secondary">
-                Roll out to a percentage of users, see why each one is in or out, and undo any
-                change.
+                Roll out features by percentage or rules. Your app reads saved changes via API or
+                SDK without a new deploy.
             </p>
 
             <button
@@ -73,7 +73,7 @@ function LoginPage({ serverReady, sessionExpired, onSignedIn }: LoginPageProps) 
                 {demo.isPending ? 'Setting up your workspace...' : 'Try live demo'}
             </button>
             <p className="mt-2 text-xs text-muted">
-                No account needed. You get a private workspace that is deleted after 24 hours.
+                No account needed. You get a temporary private workspace, cleaned up after 24 hours.
             </p>
             {demo.isError && (
                 <p role="alert" className="mt-2 text-sm text-danger-text">

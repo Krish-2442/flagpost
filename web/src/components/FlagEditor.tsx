@@ -165,6 +165,12 @@ function FlagEditor({ flagKey, environment, role, onEditingChange }: FlagEditorP
                             </button>
                         )}
                     </div>
+                    {canEdit && (
+                        <p className="mt-2 text-xs text-muted">
+                            Flag is on applies when you save. Kill switch turns the saved flag off
+                            right away and keeps your rollout and rules.
+                        </p>
+                    )}
                     <fieldset disabled={!canEdit || busy} className="mt-4 min-w-0 space-y-6">
                         <label className="flex items-center gap-2 text-sm font-medium">
                             <input

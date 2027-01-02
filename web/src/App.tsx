@@ -31,6 +31,7 @@ function App() {
     const queryClient = useQueryClient();
     const server = useServerWake();
     const guide = useGuide();
+    const { reset: resetGuide } = guide;
     const [signedIn, setSignedIn] = useState(() => getSession() !== null);
     const [sessionExpired, setSessionExpired] = useState(false);
     const [selectedFlagKey, setSelectedFlagKey] = useState(readFlagKeyFromHash);
@@ -49,6 +50,7 @@ function App() {
     useEffect(() => {
         function handleSessionExpired() {
             setSession(null);
+            resetGuide();
             queryClient.clear();
             setSignedIn(false);
             openFlagList();
@@ -57,7 +59,7 @@ function App() {
 
         window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
         return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
-    }, [queryClient]);
+    }, [queryClient, resetGuide]);
 
     function handleSignedIn(session: Session) {
         setSession(session);
@@ -68,6 +70,7 @@ function App() {
 
     function handleSignOut() {
         setSession(null);
+        resetGuide();
         // Cached flags belong to this workspace and must not show for the next user.
         queryClient.clear();
         setSignedIn(false);
@@ -105,7 +108,9 @@ function App() {
                     </div>
                 </div>
             </header>
-            {guide.open && <QuickstartGuide onClose={guide.close} />}
+            {guide.open && (
+                <QuickstartGuide isDemo={Boolean(getSession()?.clientKey)} onClose={guide.close} />
+            )}
             {!signedIn && (
                 <LoginPage
                     serverReady={serverReady}

@@ -45,18 +45,32 @@ function ExplainPanel({ user, evaluation, snapshot }: ExplainPanelProps) {
                 </span>
             </div>
             <p className="mt-1.5">{explain(evaluation, snapshot)}</p>
-            <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-                <dt className="text-muted">reason</dt>
-                <dd className="font-mono">{evaluation.reason}</dd>
-                <dt className="text-muted">bucket</dt>
-                <dd className="font-mono">{evaluation.bucket} of 10000</dd>
+            <dl className="mt-3 grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+                <dt className="min-w-0 text-muted [overflow-wrap:anywhere]">reason</dt>
+                <dd className="min-w-0 font-mono [overflow-wrap:anywhere]">{evaluation.reason}</dd>
+                <dt className="min-w-0 text-muted [overflow-wrap:anywhere]">bucket</dt>
+                <dd className="min-w-0 font-mono [overflow-wrap:anywhere]">
+                    {evaluation.bucket} of 10000
+                </dd>
                 {attributes.map(([name, value]) => (
                     <div key={name} className="contents">
-                        <dt className="text-muted wrap-anywhere">{name}</dt>
-                        <dd className="font-mono wrap-anywhere">{String(value)}</dd>
+                        <dt className="min-w-0 text-muted [overflow-wrap:anywhere]">{name}</dt>
+                        <dd className="min-w-0 font-mono [overflow-wrap:anywhere]">
+                            {String(value)}
+                        </dd>
                     </div>
                 ))}
             </dl>
+            <details className="mt-2 text-left font-sans text-xs text-text-secondary">
+                <summary className="cursor-pointer rounded focus-visible:ring-2 focus-visible:ring-focus">
+                    What is a bucket?
+                </summary>
+                <p className="mt-1">
+                    Each user gets a stable number from 0 to 9,999 for this flag, hashed from the
+                    flag key and user key. A 25% rollout includes numbers below 2,500 when no rule
+                    matches.
+                </p>
+            </details>
         </div>
     );
 }

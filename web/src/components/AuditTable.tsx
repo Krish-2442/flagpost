@@ -48,6 +48,12 @@ function AuditTable({
     return (
         <section className="mt-8">
             <h2 className="text-lg font-semibold tracking-tight">History</h2>
+            {canRestore && (
+                <p className="mt-1 text-xs text-muted">
+                    Restore immediately saves an earlier version's settings as a new version without
+                    rewriting history.
+                </p>
+            )}
             {audit.isPending && (
                 <p role="status" className="mt-3 text-sm text-muted">
                     Loading history...
